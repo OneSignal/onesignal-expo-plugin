@@ -35,11 +35,5 @@
     "react-native-svg-transformer": "^1.5.3",
     "typescript": "~6.0.3"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "bun",
-      "version": "1.4.4",
-      "onFail": "download"
-    }
-  }
+  "packageManager": "bun@1.4.5"
 }
