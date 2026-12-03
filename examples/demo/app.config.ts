@@ -177,6 +177,17 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
       }),
       'expo-router',
       [
+        'expo-font',
+        {
+          fonts: [
+            './assets/fonts/GoogleSansFlex-Regular.ttf',
+            './assets/fonts/GoogleSansFlex-Medium.ttf',
+            './assets/fonts/GoogleSansFlex-SemiBold.ttf',
+            './assets/fonts/GoogleSansFlex-Bold.ttf',
+          ],
+        },
+      ],
+      [
         'expo-splash-screen',
         {
           image: './assets/images/icon.png',

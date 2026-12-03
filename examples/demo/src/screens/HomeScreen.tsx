@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import ActionButton from '../components/ActionButton';
 import LogView from '../components/LogView';
@@ -24,18 +25,20 @@ import { useOneSignal } from '../hooks/useOneSignal';
 import { InAppMessageType } from '../models/InAppMessageType';
 import OneSignalApiService from '../services/OneSignalApiService';
 import TooltipHelper, { TooltipData } from '../services/TooltipHelper';
-import { AppColors } from '../theme';
+import { AppColors, AppSpacing } from '../theme';
 
 export default function HomeScreen() {
   const router = useRouter();
   const os = useOneSignal();
+  const { isReady, promptPush } = os;
+  const insets = useSafeAreaInsets();
 
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const [activeTooltip, setActiveTooltip] = useState<TooltipData | null>(null);
 
   useEffect(() => {
-    if (os.isReady) os.promptPush();
-  }, [os.isReady, os.promptPush]);
+    if (isReady) void promptPush();
+  }, [isReady, promptPush]);
 
   const showTooltipModal = (key: string) => {
     const tooltip = TooltipHelper.getInstance().getTooltip(key);
@@ -51,12 +54,10 @@ export default function HomeScreen() {
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 16 + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         testID="main_scroll_view"
       >
-        <View style={styles.spacer} />
-
         <AppSection
           appId={os.appId}
           consentRequired={os.consentRequired}
@@ -68,9 +69,9 @@ export default function HomeScreen() {
         <UserSection
           externalUserId={os.externalUserId}
           language={os.language}
-          onLanguageChange={os.setLanguage}
           onLogin={os.loginUser}
           onLogout={os.logoutUser}
+          onSetLanguage={os.setLanguage}
         />
 
         <PushSection
@@ -173,16 +174,12 @@ export default function HomeScreen() {
           />
         )}
 
-        {/* Next Activity Button */}
-        <View style={styles.nextButtonContainer}>
-          <ActionButton
-            label="NEXT SCREEN"
-            onPress={() => router.push('/secondary')}
-            testID="next_screen_button"
-          />
-        </View>
-
-        <View style={styles.bottomSpacer} />
+        <ActionButton
+          label="Next Screen"
+          variant="secondary"
+          onPress={() => router.push('/secondary')}
+          testID="next_screen_button"
+        />
       </ScrollView>
 
       <TooltipModal
@@ -203,16 +200,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingBottom: 24,
-  },
-  spacer: {
-    height: 16,
-  },
-  nextButtonContainer: {
-    paddingHorizontal: 16,
-    marginTop: 8,
-  },
-  bottomSpacer: {
-    height: 32,
+    paddingTop: AppSpacing.scrollTop,
+    paddingHorizontal: AppSpacing.screenHorizontal,
+    gap: AppSpacing.section,
   },
 });
