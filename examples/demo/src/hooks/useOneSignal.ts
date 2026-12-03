@@ -22,12 +22,11 @@ import {
   type UserChangedState,
 } from 'react-native-onesignal';
 
+import { DEFAULT_APP_ID } from '../config';
 import { NotificationType } from '../models/NotificationType';
 import { log } from '../services/LogService';
 import OneSignalApiService from '../services/OneSignalApiService';
 import PreferencesService from '../services/PreferencesService';
-
-const DEFAULT_APP_ID = '1154c350-e715-4b71-a58b-1b84b6745baa';
 
 function resolveAppId(): string {
   return process.env.EXPO_PUBLIC_ONESIGNAL_APP_ID?.trim() || DEFAULT_APP_ID;
@@ -195,21 +194,37 @@ function useOneSignalState(): UseOneSignalReturn {
     };
 
     const handleNotificationClick = (e: NotificationClickEvent) => {
-      log.show(
-        `Notification click: ${e.notification.notificationId} ${e.notification.title ?? ''}`,
-      );
+      log.show(`Notif click: ${e.notification.notificationId} ${e.notification.title ?? ''}`);
+
+      // uncomment to see the full event object
+      // console.log('[OneSignal] click event: ', e);
     };
 
     const handleForegroundWillDisplay = (e: NotificationWillDisplayEvent) => {
       const notification = e.getNotification();
-      log.show(
-        `Notification foregroundWillDisplay: ${notification.notificationId} ${notification.title ?? ''}`,
-      );
+      log.show(`Notif willDisplay: ${notification.notificationId} ${notification.title ?? ''}`);
+
+      // uncomment to see the full event object
+      // console.log('[OneSignal] will display event: ', e.getNotification());
+
       // uncomment to test preventing the default display behavior
       // e.preventDefault();
 
       // can call this after preventDefault (within ~25 seconds) to force display of notification
       // e.getNotification().display();
+
+      // example with a delay (assumes preventDefault was called)
+      // console.log('[OneSignal] forcing display of notification in x seconds');
+      // let seconds = 24;
+      // const interval = setInterval(() => {
+      //   seconds--;
+      //   console.log(`[OneSignal] displaying notification in ${seconds} seconds`);
+      //   if (seconds <= 0) {
+      //     console.log('[OneSignal] displaying notification');
+      //     e.getNotification().display();
+      //     clearInterval(interval);
+      //   }
+      // }, 1000);
     };
 
     const pushSubHandler = (event: PushSubscriptionChangedState) => {
@@ -390,7 +405,7 @@ function useOneSignalState(): UseOneSignalReturn {
     }
   };
 
-  // An empty code tells the native SDK to fall back to the device locale.
+  // An empty code tells the native SDK to fall back to the device language.
   const setLanguage = async (nextLanguage: string) => {
     OneSignal.User.setLanguage(nextLanguage);
     setLanguageState(nextLanguage);

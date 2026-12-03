@@ -148,6 +148,7 @@ The demo uses Expo's `EXPO_PUBLIC_` env prefix; values are inlined into the JS b
 - `DEMO_BUNDLE_ID` / `DEMO_TEAM_ID` -- read by `app.config.ts` at prebuild for the iOS bundle ID, Android package and Apple team. Default `com.onesignal.example` / `99SW8E36CT`; E2E sets `com.onesignal.sdkdemo` / `DL8TF3X4K3`.
 - `EXPO_PUBLIC_ONESIGNAL_API_KEY` -- required for Live Activity REST update/end calls in `OneSignalApiService`.
 - `EXPO_PUBLIC_ONESIGNAL_ANDROID_CHANNEL_ID` -- optional Android Notification Channel ID for the WITH-SOUND test notification.
+- `EXPO_PUBLIC_SHOW_JWT` -- read by `src/config.ts` as `SHOW_JWT`. Default `false`. Reserved for the JWT UI; has no effect until the React Native SDK exposes the JWT APIs.
 
 ---
 
@@ -182,7 +183,7 @@ No ESLint config in the repo.
 Install with Expo to avoid version drift:
 
 ```
-vp exec expo install react-native-onesignal @react-native-async-storage/async-storage react-native-svg @expo/vector-icons react-native-screens react-native-safe-area-context react-native-toast-message expo-router expo-constants expo-linking expo-font expo-splash-screen
+vp exec expo install react-native-onesignal @react-native-async-storage/async-storage react-native-svg @expo/vector-icons react-native-screens react-native-safe-area-context react-native-toast-message expo-router expo-constants expo-linking expo-font expo-splash-screen expo-clipboard
 ```
 
 ### Metro SVG Config
@@ -341,6 +342,10 @@ Logging uses `console.log` in `useOneSignal.ts`; no in-app log viewer.
 ### Theme
 
 Implement `AppTheme` mapping `styles.md` to `StyleSheet.create`, text style objects, and shared shadow/elevation styles for iOS/Android. Export `AppColors` and `AppSpacing` convenience constants.
+
+Fonts: Google Sans Flex static TTFs (Regular, Medium, SemiBold, Bold) live in `assets/fonts/`, with the OFL license in `assets/licenses/`. The `expo-font` config plugin in `app.config.ts` embeds them at prebuild. Android resolves a font by file name (`GoogleSansFlex-Medium`); iOS by PostScript name (`GoogleSansFlex-14ptMedium`), so `theme.ts` picks the family per platform.
+
+Copy buttons use `expo-clipboard` (`src/services/Clipboard.ts`).
 
 ### Live Activities (iOS only)
 

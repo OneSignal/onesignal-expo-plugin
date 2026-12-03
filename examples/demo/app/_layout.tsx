@@ -8,7 +8,7 @@ import AppHeader from '../src/components/AppHeader';
 import { ToastProvider } from '../src/components/ToastProvider';
 import { OneSignalProvider } from '../src/hooks/useOneSignal';
 import TooltipHelper from '../src/services/TooltipHelper';
-import { AppColors } from '../src/theme';
+import { AppColors, AppTextStyles } from '../src/theme';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -36,7 +36,7 @@ export default function RootLayout() {
                 ),
               }}
             />
-            <Stack.Screen name="secondary" options={{ title: 'Secondary Activity' }} />
+            <Stack.Screen name="secondary" options={{ title: 'Secondary Screen' }} />
           </Stack>
         </OneSignalProvider>
       </ToastProvider>
@@ -50,11 +50,10 @@ const headerStyles = StyleSheet.create({
     alignItems: 'center',
   },
   logo: {
-    marginRight: 6,
+    marginRight: 8,
   },
   subtitle: {
-    fontSize: 14,
-    fontWeight: '400',
+    ...AppTextStyles.bodyLarge,
     color: AppColors.white,
   },
 });

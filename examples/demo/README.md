@@ -32,11 +32,13 @@ Then set your values in `.env`:
 EXPO_PUBLIC_ONESIGNAL_APP_ID=your-onesignal-app-id
 EXPO_PUBLIC_ONESIGNAL_API_KEY=your-onesignal-api-key
 EXPO_PUBLIC_ONESIGNAL_ANDROID_CHANNEL_ID=
+EXPO_PUBLIC_SHOW_JWT=false
 ```
 
 - `EXPO_PUBLIC_ONESIGNAL_APP_ID`: optional. Empty uses the shared demo app.
 - `EXPO_PUBLIC_ONESIGNAL_API_KEY`: REST API key, used to update and end live activities. Sending notifications from the demo doesn't need it.
 - `EXPO_PUBLIC_ONESIGNAL_ANDROID_CHANNEL_ID`: optional Android notification channel for the sound test notification. Falls back to a built-in default channel.
+- `EXPO_PUBLIC_SHOW_JWT`: reserved for the identity verification (JWT) UI. Has no effect until the React Native SDK exposes the JWT APIs.
 
 - `DEMO_BUNDLE_ID` / `DEMO_TEAM_ID`: optional. `app.config.ts` uses them for the iOS bundle ID, Android package and Apple team, defaulting to `com.onesignal.example` and `99SW8E36CT`. The NSE, widget and app group IDs derive from `DEMO_BUNDLE_ID`. Rerun prebuild after changing them. E2E sets `DEMO_BUNDLE_ID=com.onesignal.sdkdemo DEMO_TEAM_ID=DL8TF3X4K3`.
 
