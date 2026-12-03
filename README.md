@@ -31,7 +31,7 @@ This plugin is an [Expo Config Plugin](https://docs.expo.dev/guides/config-plugi
 
 ## Compatibility
 
-This plugin supports `react-native-onesignal` 5.x. Version 6.0.0 and newer drop CocoaPods and require React Native's Swift Package Manager mode, which Expo doesn't support yet. Keep `react-native-onesignal` on 5.x until a plugin release adds 6.x support.
+This plugin supports `react-native-onesignal` 5.x. Version 6.0.0 and newer drop CocoaPods, but Expo still uses CocoaPods by default (SPM is in preview as of Expo SDK 58) and this plugin still adds its notification and Live Activity targets to the Podfile. Keep `react-native-onesignal` on 5.x until a plugin release adds 6.x support.
 
 ---
 
