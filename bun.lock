@@ -16,7 +16,7 @@
       },
       "peerDependencies": {
         "expo": ">=53.0.0",
-        "react-native-onesignal": ">=5.0.0",
+        "react-native-onesignal": ">=5.0.0 <6.0.0",
       },
     },
   },
