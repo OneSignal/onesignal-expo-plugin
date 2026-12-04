@@ -26,10 +26,9 @@ import {
   LIVE_ACTIVITY_TARGET_NAME,
   LIVE_ACTIVITY_WIDGET_FILE,
   TARGETED_DEVICE_FAMILY,
-  liveActivityPodfileRegex,
-  liveActivityPodfileSnippet,
 } from '../support/iosConstants';
 import { OneSignalLog } from '../support/OneSignalLog';
+import { addOneSignalPackageProduct } from '../support/swiftPackage';
 import { OneSignalPluginProps } from '../types';
 
 /** Resolve the widget extension target name, defaulting when unset. */
@@ -71,30 +70,6 @@ const withLiveActivityInfoPlist: ConfigPlugin<OneSignalPluginProps> = (config) =
     newConfig.modResults.NSSupportsLiveActivities = true;
     return newConfig;
   });
-};
-
-/** Append a Widget Extension target block to the Podfile (idempotent). */
-const withLiveActivityPodfile: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
-  return withDangerousMod(config, [
-    'ios',
-    async (config) => {
-      const targetName = resolveLiveActivityTargetName(props);
-      const podfilePath = path.join(config.modRequest.projectRoot, 'ios', 'Podfile');
-      const podfile = await FileManager.readFile(podfilePath);
-
-      if (liveActivityPodfileRegex(targetName).test(podfile)) {
-        OneSignalLog.log(`${targetName} target already added to Podfile. Skipping...`);
-        return config;
-      }
-
-      await fs.promises.appendFile(
-        podfilePath,
-        liveActivityPodfileSnippet(targetName, props.disableLocation === true),
-      );
-      OneSignalLog.log(`${targetName} target added to Podfile.`);
-      return config;
-    },
-  ]);
 };
 
 /** Copy widget extension template files (or the user-supplied widget file) into the iOS project. */
@@ -146,8 +121,10 @@ const withLiveActivityXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config
     const deploymentTarget = resolveLiveActivityDeploymentTarget(props);
     const devTeam = resolveDevTeam(config as Parameters<typeof resolveDevTeam>[0], props);
 
-    if (xcodeProject.pbxTargetByName(targetName)) {
+    const existingTargetUuid = xcodeProject.findTargetKey(targetName);
+    if (existingTargetUuid) {
       OneSignalLog.log(`${targetName} already exists in project. Skipping...`);
+      addOneSignalPackageProduct(xcodeProject, existingTargetUuid, 'OneSignalFramework');
       return newConfig;
     }
 
@@ -189,6 +166,7 @@ const withLiveActivityXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config
     );
     xcodeProject.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', widgetTarget.uuid);
     xcodeProject.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', widgetTarget.uuid);
+    addOneSignalPackageProduct(xcodeProject, widgetTarget.uuid, 'OneSignalFramework');
 
     const configurations = xcodeProject.pbxXCBuildConfigurationSection();
     for (const key in configurations) {
@@ -220,7 +198,6 @@ export const withOneSignalLiveActivity: ConfigPlugin<OneSignalPluginProps> = (co
     return config;
   }
   config = withLiveActivityInfoPlist(config, props);
-  config = withLiveActivityPodfile(config, props);
   config = withLiveActivityFiles(config, props);
   config = withLiveActivityXcodeProject(config, props);
   return config;

@@ -29,7 +29,7 @@ import {
 } from '../support/iosConstants';
 import NseUpdaterManager from '../support/NseUpdaterManager';
 import { OneSignalLog } from '../support/OneSignalLog';
-import { updatePodfile, updatePodfileLocationModule } from '../support/updatePodfile';
+import { addOneSignalPackageProduct, isSwiftPackageManagerEnabled } from '../support/swiftPackage';
 import { OneSignalPluginProps } from '../types';
 import { withOneSignalLiveActivity } from './withOneSignalLiveActivity';
 
@@ -121,28 +121,36 @@ const withEasManagedCredentials: ConfigPlugin<OneSignalPluginProps> = (config, p
   return config;
 };
 
-const withOneSignalPodfile: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+/**
+ * react-native-onesignal 6.x ships iOS only as a Swift package, so CocoaPods builds can't link it.
+ */
+const withSwiftPackageManagerRequired: ConfigPlugin<OneSignalPluginProps> = (config) => {
   return withDangerousMod(config, [
     'ios',
     async (config) => {
-      const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
-      await updatePodfile(iosRoot, props.disableLocation === true);
+      if (!isSwiftPackageManagerEnabled(config)) {
+        throw new Error(
+          'onesignal-expo-plugin requires Swift Package Manager on iOS. Add "experiments": { "swiftPackageManager": true } to your app config and run `npx expo prebuild --clean`. To keep CocoaPods, use onesignal-expo-plugin 2.x with react-native-onesignal 5.x.',
+        );
+      }
       return config;
     },
   ]);
 };
 
-const withLocationModulePodfile: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
-  const disableLocation = props.disableLocation;
-  if (disableLocation == null) {
+/**
+ * Swift packages read ONESIGNAL_DISABLE_LOCATION when they are resolved, which happens outside prebuild.
+ */
+const withLocationModuleNotice: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  if (props.disableLocation !== true) {
     return config;
   }
-
   return withDangerousMod(config, [
     'ios',
     async (config) => {
-      const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
-      await updatePodfileLocationModule(iosRoot, disableLocation);
+      OneSignalLog.log(
+        'disableLocation: set ONESIGNAL_DISABLE_LOCATION=true in the environment that resolves Swift packages and builds the app (for EAS Build, in eas.json "env").',
+      );
       return config;
     },
   ]);
@@ -223,8 +231,10 @@ const withOneSignalXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config, p
       ...(nseConfig.headerFile ? [nseConfig.headerFile] : []),
     ];
 
-    if (xcodeProject.pbxTargetByName(NSE_TARGET_NAME)) {
+    const existingTargetUuid = xcodeProject.findTargetKey(NSE_TARGET_NAME);
+    if (existingTargetUuid) {
       OneSignalLog.log(`${NSE_TARGET_NAME} already exists in project. Skipping...`);
+      addOneSignalPackageProduct(xcodeProject, existingTargetUuid, 'OneSignalExtension');
       return newConfig;
     }
 
@@ -269,6 +279,7 @@ const withOneSignalXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config, p
     xcodeProject.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', nseTarget.uuid);
 
     xcodeProject.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', nseTarget.uuid);
+    addOneSignalPackageProduct(xcodeProject, nseTarget.uuid, 'OneSignalExtension');
 
     // Edit the Deployment info of the new Target, only IphoneOS and Targeted Device Family
     // However, can be more
@@ -333,11 +344,11 @@ const withSoundFiles: ConfigPlugin<OneSignalPluginProps> = (config, onesignalPro
 export const withOneSignalIos: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
   config = withAppEnvironment(config, props);
   config = withRemoteNotificationsPermissions(config, props);
-  config = withLocationModulePodfile(config, props);
+  config = withSwiftPackageManagerRequired(config, props);
+  config = withLocationModuleNotice(config, props);
   if (!props.disableNSE) {
     config = withCustomAppGroupsKey(config, props);
     config = withAppGroupPermissions(config, props);
-    config = withOneSignalPodfile(config, props);
     config = withOneSignalNSE(config, props);
     config = withOneSignalXcodeProject(config, props);
   }
