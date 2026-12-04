@@ -31,7 +31,22 @@ This plugin is an [Expo Config Plugin](https://docs.expo.dev/guides/config-plugi
 
 ## Compatibility
 
-This plugin supports `react-native-onesignal` 5.x. Version 6.0.0 and newer drop CocoaPods, but Expo still uses CocoaPods by default (SPM is in preview as of Expo SDK 58) and this plugin still adds its notification and Live Activity targets to the Podfile. Keep `react-native-onesignal` on 5.x until a plugin release adds 6.x support.
+| Plugin | `react-native-onesignal` | Expo SDK | iOS dependency manager |
+| ------ | ------------------------ | -------- | ---------------------- |
+| 3.x    | 6.x                      | 58+      | Swift Package Manager  |
+| 2.x    | 5.x                      | 53+      | CocoaPods              |
+
+`react-native-onesignal` 6.x supports iOS only through Swift Package Manager, because CocoaPods trunk is read-only and new OneSignal iOS SDK versions are no longer published there. Expo's Swift Package Manager support is a preview, so turn it on in your app config:
+
+```json
+{
+  "expo": {
+    "experiments": { "swiftPackageManager": true }
+  }
+}
+```
+
+Then run `npx expo prebuild --clean`. iOS prebuild fails with a message pointing here if the setting is off. The plugin adds the `https://github.com/OneSignal/OneSignal-XCFramework` package to the Xcode project and links `OneSignalExtension` to the notification service extension and `OneSignalFramework` to the Live Activity widget. Apps that need CocoaPods should stay on plugin 2.x with `react-native-onesignal` 5.x.
 
 ---
 
@@ -85,7 +100,7 @@ You can pass props to the plugin config object to configure:
 | ------------------------------ | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`                         | **required**   | Used to configure [APNs environment](https://developer.apple.com/documentation/bundleresources/entitlements/aps-environment) entitlement. `"development"` or `"production"`                                                                                                                                                                                                                    |
 | `devTeam`                      | **deprecated** | Use [`ios.appleTeamId`](https://docs.expo.dev/versions/latest/config/app/#appleteamid) in your Expo config instead. Falls back to this value if `appleTeamId` is not set. e.g: `"91SW8A37CR"`                                                                                                                                                                                                  |
-| `iPhoneDeploymentTarget`       | optional       | Target `IPHONEOS_DEPLOYMENT_TARGET` value to be used when adding the iOS [NSE](https://documentation.onesignal.com/docs/service-extensions). A deployment target is nothing more than the minimum version of the operating system the application can run on. This value should match the value in your Podfile e.g: `"15.0"`.                                                                 |
+| `iPhoneDeploymentTarget`       | optional       | Target `IPHONEOS_DEPLOYMENT_TARGET` value to be used when adding the iOS [NSE](https://documentation.onesignal.com/docs/service-extensions). A deployment target is nothing more than the minimum version of the operating system the application can run on. This value should match the app target's deployment target e.g: `"15.1"`.                                                        |
 | `smallIcons`                   | optional       | An array of local paths to small notification icons for Android. Image should be white, transparent, and 96x96 in size. Input images will be automatically scaled down and placed in the appropriate resource folders. e.g: `["./assets/ic_stat_onesignal_default.png"]`. See https://documentation.onesignal.com/docs/customize-notification-icons#small-notification-icons.                  |
 | `largeIcons`                   | optional       | An array of local paths to large notification icons for Android. Image should be white, transparent, and 256x256 in size. e.g: `["./assets/ic_onesignal_large_icon_default.png"]`. See https://documentation.onesignal.com/docs/customize-notification-icons#large-notification-icons.                                                                                                         |
 | `smallIconAccentColor`         | optional       | The accent color to use for notification icons on Android. Must be a valid hex value, e.g: `"#FF0000"`                                                                                                                                                                                                                                                                                         |
@@ -100,11 +115,15 @@ You can pass props to the plugin config object to configure:
 
 ### Disabling Location
 
-When `disableLocation` is enabled, the plugin configures native dependency
-resolution so `react-native-onesignal` excludes the location module. On iOS, it
-writes the Podfile environment setting used during CocoaPods resolution. On
-Android, it writes `onesignal.disableLocation=true` to the generated Gradle
-properties.
+When `disableLocation` is enabled on Android, the plugin writes
+`onesignal.disableLocation=true` to the generated Gradle properties.
+
+On iOS, `react-native-onesignal` reads `ONESIGNAL_DISABLE_LOCATION` when Swift
+packages are resolved, which happens after prebuild, so the plugin can't set it.
+Export `ONESIGNAL_DISABLE_LOCATION=true` in the shell that runs
+`npx expo prebuild` and `npx expo run:ios` (or launches Xcode), and add it to the
+build profile's `env` in `eas.json` for EAS Build. Prebuild logs a reminder when
+`disableLocation` is on.
 
 ### Firebase Installation ID (Android)
 
@@ -119,7 +138,7 @@ Leaving the prop unset keeps the legacy FCM token path and requires none of the 
 
 ### Live Activities
 
-Set `liveActivities` to an object to add the native iOS Widget Extension files and Podfile target required for OneSignal Live Activities.
+Set `liveActivities` to an object to add the native iOS Widget Extension target required for OneSignal Live Activities, linked to the `OneSignalFramework` Swift package product.
 
 ```json
 {
@@ -162,7 +181,7 @@ Requirements:
 - iOS 16.2+ for the generated widget target.
 - A `.p8` APNs key. Apple does not support p12 certificates for Live Activities.
 - `OneSignal.LiveActivities.setupDefault()` must be called before using OneSignal's Live Activity APIs.
-- The widget target depends on `OneSignalXCFramework`, which mirrors the [Cross-platform Live Activity setup](https://documentation.onesignal.com/docs/cross-platform-live-activity-setup#3-add-the-onesignalxcframework-to-your-podfile) and avoids the React Native + `use_frameworks!` host/extension linkage conflict.
+- The widget target links `OneSignalFramework` from the `OneSignal-XCFramework` Swift package, which mirrors the [Cross-platform Live Activity setup](https://documentation.onesignal.com/docs/cross-platform-live-activity-setup).
 
 See the [Cross-platform Live Activity SDK setup](https://documentation.onesignal.com/docs/cross-platform-live-activity-setup) and [Live Activities developer setup](https://documentation.onesignal.com/docs/live-activities-developer-setup) for API usage and customization.
 

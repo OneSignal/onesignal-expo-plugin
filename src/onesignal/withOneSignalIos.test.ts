@@ -4,13 +4,19 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/tes
 import { OneSignalLog } from '../support/OneSignalLog';
 import type { OneSignalPluginProps } from '../types';
 
+type ModAction = (config: ExpoConfig) => Promise<ExpoConfig>;
+const { dangerousMods } = vi.hoisted(() => ({ dangerousMods: [] as ModAction[] }));
+
 vi.mock('expo/config-plugins', () => {
   const passthrough = (_config: unknown, _fn: unknown) => _config;
   return {
     withEntitlementsPlist: passthrough,
     withInfoPlist: passthrough,
     withXcodeProject: passthrough,
-    withDangerousMod: passthrough,
+    withDangerousMod: (config: unknown, [, action]: [string, ModAction]) => {
+      dangerousMods.push(action);
+      return config;
+    },
     IOSConfig: {
       Paths: { getSourceRoot: () => '' },
       XcodeUtils: {
@@ -109,6 +115,47 @@ describe('withOneSignalIos', () => {
       bundleIdentifier: 'com.example.app.widget',
       entitlements: {},
     });
+  });
+});
+
+describe('withOneSignalIos Swift Package Manager', () => {
+  let logSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    dangerousMods.length = 0;
+    logSpy = vi.spyOn(OneSignalLog, 'log');
+  });
+
+  afterEach(() => {
+    logSpy.mockRestore();
+  });
+
+  async function runIosMods(config: ExpoConfig, props: OneSignalPluginProps) {
+    const { withOneSignalIos } = await import('./withOneSignalIos');
+    withOneSignalIos(config, { ...props, disableNSE: true });
+    for (const action of dangerousMods) {
+      await action(config);
+    }
+  }
+
+  test('fails iOS prebuild when Swift Package Manager is off', async () => {
+    await expect(runIosMods(makeConfig(), defaultProps)).rejects.toThrow(
+      /experiments": \{ "swiftPackageManager": true \}/,
+    );
+  });
+
+  test('passes when Swift Package Manager is on', async () => {
+    const config = makeConfig({ experiments: { swiftPackageManager: true } as any });
+
+    await expect(runIosMods(config, defaultProps)).resolves.toBeUndefined();
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  test('tells the user to set ONESIGNAL_DISABLE_LOCATION when disableLocation is on', async () => {
+    const config = makeConfig({ experiments: { swiftPackageManager: true } as any });
+
+    await runIosMods(config, { ...defaultProps, disableLocation: true });
+    expect(logSpy.mock.calls[0][0]).toContain('ONESIGNAL_DISABLE_LOCATION=true');
   });
 });
 
