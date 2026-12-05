@@ -25,6 +25,7 @@ import { OneSignalPluginProps } from '../types';
 
 const RESOURCE_ROOT_PATH = 'android/app/src/main/res/';
 const ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY = 'onesignal.disableLocation';
+const ONESIGNAL_DISABLE_IN_APP_MESSAGES_GRADLE_PROPERTY = 'onesignal.disableInAppMessages';
 export const FIREBASE_INSTALLATION_ID_META_DATA = 'firebase_messaging_installation_id_enabled';
 export const MIN_FID_REACT_NATIVE_ONESIGNAL_VERSION = '5.5.16';
 
@@ -139,32 +140,36 @@ type GradlePropertiesItem =
   | { type: 'empty' }
   | { type: 'property'; key: string; value: string };
 
-const withLocationModuleGradleProperty: ConfigPlugin<OneSignalPluginProps> = (
-  config,
-  onesignalProps,
-) => {
-  if (onesignalProps.disableLocation == null) {
+const setGradleProperty = (properties: GradlePropertiesItem[], key: string, value: string) => {
+  const property: GradlePropertiesItem = { type: 'property', key, value };
+  const existingIndex = properties.findIndex(
+    (entry) => entry.type === 'property' && entry.key === key,
+  );
+
+  if (existingIndex === -1) {
+    properties.push(property);
+  } else {
+    properties[existingIndex] = property;
+  }
+};
+
+const withModuleGradleProperties: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  const flags = [
+    [ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY, props.disableLocation],
+    [ONESIGNAL_DISABLE_IN_APP_MESSAGES_GRADLE_PROPERTY, props.disableInAppMessages],
+  ] as const;
+
+  if (flags.every(([, value]) => value == null)) {
     return config;
   }
 
   return withGradleProperties(config, (config) => {
     const properties = config.modResults as GradlePropertiesItem[];
-    const existingIndex = properties.findIndex(
-      (entry) =>
-        entry.type === 'property' && entry.key === ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY,
-    );
-    const property: GradlePropertiesItem = {
-      type: 'property',
-      key: ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY,
-      value: onesignalProps.disableLocation ? 'true' : 'false',
-    };
-
-    if (existingIndex === -1) {
-      properties.push(property);
-    } else {
-      properties[existingIndex] = property;
+    for (const [key, value] of flags) {
+      if (value != null) {
+        setGradleProperty(properties, key, value ? 'true' : 'false');
+      }
     }
-
     return config;
   });
 };
@@ -329,7 +334,7 @@ export const withOneSignalAndroid: ConfigPlugin<OneSignalPluginProps> = (config,
   config = withSmallIcons(config, props);
   config = withLargeIcons(config, props);
   config = withSmallIconAccentColor(config, props);
-  config = withLocationModuleGradleProperty(config, props);
+  config = withModuleGradleProperties(config, props);
   config = withFirebaseInstallationIdManifest(config, props);
   config = withSoundFiles(config, props);
   return config;

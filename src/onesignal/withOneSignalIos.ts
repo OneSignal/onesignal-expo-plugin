@@ -29,7 +29,11 @@ import {
 } from '../support/iosConstants';
 import NseUpdaterManager from '../support/NseUpdaterManager';
 import { OneSignalLog } from '../support/OneSignalLog';
-import { updatePodfile, updatePodfileLocationModule } from '../support/updatePodfile';
+import {
+  updatePodfile,
+  updatePodfileInAppMessagesModule,
+  updatePodfileLocationModule,
+} from '../support/updatePodfile';
 import { OneSignalPluginProps } from '../types';
 import { withOneSignalLiveActivity } from './withOneSignalLiveActivity';
 
@@ -126,7 +130,10 @@ const withOneSignalPodfile: ConfigPlugin<OneSignalPluginProps> = (config, props)
     'ios',
     async (config) => {
       const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
-      await updatePodfile(iosRoot, props.disableLocation === true);
+      await updatePodfile(iosRoot, {
+        disableLocation: props.disableLocation === true,
+        disableInAppMessages: props.disableInAppMessages === true,
+      });
       return config;
     },
   ]);
@@ -143,6 +150,22 @@ const withLocationModulePodfile: ConfigPlugin<OneSignalPluginProps> = (config, p
     async (config) => {
       const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
       await updatePodfileLocationModule(iosRoot, disableLocation);
+      return config;
+    },
+  ]);
+};
+
+const withInAppMessagesModulePodfile: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  const disableInAppMessages = props.disableInAppMessages;
+  if (disableInAppMessages == null) {
+    return config;
+  }
+
+  return withDangerousMod(config, [
+    'ios',
+    async (config) => {
+      const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
+      await updatePodfileInAppMessagesModule(iosRoot, disableInAppMessages);
       return config;
     },
   ]);
@@ -334,6 +357,7 @@ export const withOneSignalIos: ConfigPlugin<OneSignalPluginProps> = (config, pro
   config = withAppEnvironment(config, props);
   config = withRemoteNotificationsPermissions(config, props);
   config = withLocationModulePodfile(config, props);
+  config = withInAppMessagesModulePodfile(config, props);
   if (!props.disableNSE) {
     config = withCustomAppGroupsKey(config, props);
     config = withAppGroupPermissions(config, props);

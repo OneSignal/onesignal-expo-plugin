@@ -99,6 +99,12 @@ export type OneSignalPluginProps = {
   disableLocation?: boolean;
 
   /**
+   * (optional) If true, the native OneSignal in-app messages module will be excluded from iOS and Android builds,
+   * so its web view code is not shipped. Do not call OneSignal.InAppMessages APIs when this is enabled.
+   */
+  disableInAppMessages?: boolean;
+
+  /**
    * (optional, Android only) If true, sets `firebase_messaging_installation_id_enabled=true` in the Android manifest so
    * push registration uses the Firebase Installation ID (FID) path instead of the legacy FCM token API.
    * Requires the app's own Firebase project (`android.googleServicesFile`), `firebase-messaging` 25.1.2+

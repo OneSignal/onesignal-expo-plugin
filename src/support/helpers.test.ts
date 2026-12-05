@@ -105,6 +105,17 @@ describe('validatePluginProps', () => {
     expect(() => validatePluginProps({ ...validProps, disableLocation: false })).not.toThrow();
   });
 
+  test('accepts disableInAppMessages as a boolean', () => {
+    expect(() => validatePluginProps({ ...validProps, disableInAppMessages: true })).not.toThrow();
+    expect(() => validatePluginProps({ ...validProps, disableInAppMessages: false })).not.toThrow();
+  });
+
+  test('rejects non-boolean disableInAppMessages', () => {
+    expect(() => validatePluginProps({ ...validProps, disableInAppMessages: 'true' })).toThrow(
+      "'disableInAppMessages' must be a boolean",
+    );
+  });
+
   test('rejects non-boolean disableLocation', () => {
     expect(() => validatePluginProps({ ...validProps, disableLocation: 'true' })).toThrow(
       "'disableLocation' must be a boolean",

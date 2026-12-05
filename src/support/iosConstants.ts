@@ -13,17 +13,33 @@ export const NSE_TARGET_NAME = 'OneSignalNotificationServiceExtension';
 /** Default Swift template shipped under serviceExtensionFiles/. */
 export const NSE_SOURCE_FILE = 'NotificationService.swift';
 
-const onesignalExtensionPodDependencies = (disableLocation: boolean): string =>
-  disableLocation
-    ? [
-        "pod 'OneSignalXCFramework/OneSignal', '>= 5.0', '< 6.0'",
-        "pod 'OneSignalXCFramework/OneSignalInAppMessages', '>= 5.0', '< 6.0'",
-      ].join('\n  ')
-    : "pod 'OneSignalXCFramework', '>= 5.0', '< 6.0'";
+export type OneSignalModuleExclusions = {
+  disableLocation?: boolean;
+  disableInAppMessages?: boolean;
+};
 
-export const nsePodfileSnippet = (disableLocation = false): string => `
+const ONESIGNAL_POD_VERSION = "'>= 5.0', '< 6.0'";
+
+const onesignalExtensionPodDependencies = ({
+  disableLocation,
+  disableInAppMessages,
+}: OneSignalModuleExclusions): string => {
+  if (!disableLocation && !disableInAppMessages) {
+    return `pod 'OneSignalXCFramework', ${ONESIGNAL_POD_VERSION}`;
+  }
+
+  const subspecs = ['OneSignal'];
+  if (!disableInAppMessages) subspecs.push('OneSignalInAppMessages');
+  if (!disableLocation) subspecs.push('OneSignalLocation');
+
+  return subspecs
+    .map((subspec) => `pod 'OneSignalXCFramework/${subspec}', ${ONESIGNAL_POD_VERSION}`)
+    .join('\n  ');
+};
+
+export const nsePodfileSnippet = (exclusions: OneSignalModuleExclusions = {}): string => `
 target '${NSE_TARGET_NAME}' do
-  ${onesignalExtensionPodDependencies(disableLocation)}
+  ${onesignalExtensionPodDependencies(exclusions)}
   use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']
 end`;
 
@@ -37,9 +53,12 @@ export const LIVE_ACTIVITY_BUNDLE_FILE = 'OneSignalWidgetBundle.swift';
 export const LIVE_ACTIVITY_WIDGET_FILE = 'OneSignalWidgetLiveActivity.swift';
 export const LIVE_ACTIVITY_INFO_PLIST_FILE = `${LIVE_ACTIVITY_TARGET_NAME}-Info.plist`;
 
-export const liveActivityPodfileSnippet = (targetName: string, disableLocation = false): string => `
+export const liveActivityPodfileSnippet = (
+  targetName: string,
+  exclusions: OneSignalModuleExclusions = {},
+): string => `
 target '${targetName}' do
-  ${onesignalExtensionPodDependencies(disableLocation)}
+  ${onesignalExtensionPodDependencies(exclusions)}
   use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']
 end`;
 
