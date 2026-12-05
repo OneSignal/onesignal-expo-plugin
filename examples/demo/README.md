@@ -89,6 +89,7 @@ Confirm `firebase_messaging_installation_id_enabled` is `true` in `android/app/s
 
 ## Other demos
 
+- [`demo-no-iam`](../demo-no-iam): app without the native in-app messages module
 - [`demo-no-location`](../demo-no-location): app without the native location module
 - [`disable-nse`](../disable-nse): app without the iOS notification service extension
 - [`expo-notif`](../expo-notif): OneSignal alongside `expo-notifications`
