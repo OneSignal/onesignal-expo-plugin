@@ -98,6 +98,26 @@ describe('withOneSignalAndroid', () => {
     });
   });
 
+  test('sets both module Gradle properties when configured', async () => {
+    const { withOneSignalAndroid } = await import('./withOneSignalAndroid');
+    const config = withOneSignalAndroid(makeConfig(), {
+      mode: 'production',
+      disableLocation: false,
+      disableInAppMessages: true,
+    }) as ExpoConfig & { modResults: Array<{ type: string; key: string; value: string }> };
+
+    expect(config.modResults).toContainEqual({
+      type: 'property',
+      key: 'onesignal.disableLocation',
+      value: 'false',
+    });
+    expect(config.modResults).toContainEqual({
+      type: 'property',
+      key: 'onesignal.disableInAppMessages',
+      value: 'true',
+    });
+  });
+
   describe('enableFirebaseInstallationId', () => {
     test('adds the FID meta-data to the main application when true', async () => {
       const { withOneSignalAndroid, FIREBASE_INSTALLATION_ID_META_DATA } =

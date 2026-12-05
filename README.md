@@ -81,6 +81,7 @@ You can pass props to the plugin config object to configure:
 | `nseBundleIdentifier`          | optional       | Used to configure a custom bundle identifier suffix for the iOS Notification Service Extension. The full bundle identifier will be `"{ios.bundleIdentifier}.{nseBundleIdentifier}"`. If not provided, defaults to `"OneSignalNotificationServiceExtension"`.                                                                                                                                   |
 | `disableNSE`                   | optional       | If `true`, the iOS Notification Service Extension (NSE) will not be added to the project. The NSE is required for badges, confirmed delivery, media attachments, and action buttons. Only disable this if you only need basic push notifications.                                                                                                                                              |
 | `disableLocation`              | optional       | If `true`, the native OneSignal location module will be excluded from iOS and Android builds. Use this if your app does not call `OneSignal.Location` and should not link native location APIs.                                                                                                                                                                                                |
+| `disableInAppMessages`         | optional       | If `true`, the native OneSignal in-app messages module will be excluded from iOS and Android builds, so its web view code is not shipped. Use this if your app does not use in-app messages. See [Disabling In-App Messages](#disabling-in-app-messages).                                                                                                                                      |
 | `enableFirebaseInstallationId` | optional       | Android only. If `true`, adds `firebase_messaging_installation_id_enabled=true` meta-data to the Android manifest so push registration uses the Firebase Installation ID (FID) path. If unset, the manifest is untouched (legacy FCM token path). If `false`, removes the entry from the app manifest if present. See [Firebase Installation ID (Android)](#firebase-installation-id-android). |
 | `sounds`                       | optional       | An array of local paths to custom notification sound files (`.wav` only, ≤30 seconds). Files are copied into the app bundle on iOS and `res/raw/` on Android. e.g: `["./assets/notification_sound.wav"]`. See https://documentation.onesignal.com/docs/customize-notification-sounds.                                                                                                          |
 | `liveActivities`               | optional       | Opt in to scaffolding an iOS Widget Extension target for OneSignal Live Activities. Use `{}` for the default `OneSignalWidget` target, or pass `targetName`, `bundleIdentifierSuffix`, `widgetFilePath`, or `deploymentTarget` to customize it. See [Live Activities](#live-activities).                                                                                                       |
@@ -92,6 +93,19 @@ resolution so `react-native-onesignal` excludes the location module. On iOS, it
 writes the Podfile environment setting used during CocoaPods resolution. On
 Android, it writes `onesignal.disableLocation=true` to the generated Gradle
 properties.
+
+### Disabling In-App Messages
+
+When `disableInAppMessages` is enabled, the plugin excludes the native in-app
+messages module the same way as `disableLocation`. On iOS, it writes
+`ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES']` to the Podfile and leaves the module
+out of the extension targets. On Android, it writes
+`onesignal.disableInAppMessages=true` to the generated Gradle properties.
+
+Some App Store reviewers have rejected apps over `OneSignalWebView`, which comes
+from this module. Do not call `OneSignal.InAppMessages` APIs when it is
+disabled. This requires a `react-native-onesignal` version that supports the
+`ONESIGNAL_DISABLE_IN_APP_MESSAGES` flag; older versions ignore it.
 
 ### Firebase Installation ID (Android)
 

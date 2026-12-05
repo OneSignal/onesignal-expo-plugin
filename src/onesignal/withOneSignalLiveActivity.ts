@@ -89,7 +89,10 @@ const withLiveActivityPodfile: ConfigPlugin<OneSignalPluginProps> = (config, pro
 
       await fs.promises.appendFile(
         podfilePath,
-        liveActivityPodfileSnippet(targetName, props.disableLocation === true),
+        liveActivityPodfileSnippet(targetName, {
+          disableLocation: props.disableLocation === true,
+          disableInAppMessages: props.disableInAppMessages === true,
+        }),
       );
       OneSignalLog.log(`${targetName} target added to Podfile.`);
       return config;
