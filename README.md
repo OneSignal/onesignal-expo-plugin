@@ -33,6 +33,12 @@ This plugin is an [Expo Config Plugin](https://docs.expo.dev/guides/config-plugi
 
 This plugin supports `react-native-onesignal` 5.x. Version 6.0.0 and newer drop CocoaPods, but Expo still uses CocoaPods by default (SPM is in preview as of Expo SDK 58) and this plugin still adds its notification and Live Activity targets to the Podfile. Keep `react-native-onesignal` on 5.x until a plugin release adds 6.x support.
 
+### expo-notifications
+
+On iOS, this plugin lets `expo-notifications` and OneSignal run in the same app with no extra setup. The package includes a small native module that Expo autolinks. It makes `expo-notifications` the notification center delegate during launch, and OneSignal handles its own notifications and passes the rest on. Without it, `expo-notifications` listeners do not receive local notifications on Expo SDK 57 and earlier.
+
+The module does nothing on Expo SDK 58 and later, where `expo-notifications` registers itself, and in apps that do not install `expo-notifications`. Run `npx expo prebuild --clean` after you upgrade the plugin so the module is linked. See the [expo-notif example](examples/expo-notif) for details.
+
 ---
 
 ## Install
