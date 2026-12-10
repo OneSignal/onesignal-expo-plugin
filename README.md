@@ -1,23 +1,10 @@
-<h1 align="center">Welcome to the onesignal-expo-plugin 👋</h1>
-<p>
-  <a href="https://www.npmjs.com/package/onesignal-expo-plugin" target="_blank">
-    <img alt="Version" src="https://img.shields.io/npm/v/onesignal-expo-plugin.svg">
-  </a>
-  <a href="https://github.com/OneSignal/onesignal-expo-plugin#readme" target="_blank">
-    <img alt="Documentation" src="https://img.shields.io/badge/documentation-yes-brightgreen.svg" />
-  </a>
-  <a href="https://github.com/OneSignal/onesignal-expo-plugin/graphs/commit-activity" target="_blank">
-    <img alt="Maintenance" src="https://img.shields.io/badge/Maintained%3F-yes-green.svg" />
-  </a>
-  <a href="https://twitter.com/onesignal" target="_blank">
-    <img alt="Twitter: onesignal" src="https://img.shields.io/twitter/follow/onesignal.svg?style=social" />
-  </a>
+<p align="center">
+  <a href="https://onesignal.com"><img src="https://raw.githubusercontent.com/OneSignal/sdk-shared/main/assets/onesignal_logo_icon.png" alt="OneSignal" width="80"></a>
 </p>
 
-> The OneSignal Expo plugin allows you to use OneSignal without leaving the managed workflow. Developed in collaboration with SweetGreen.
+<h1 align="center">OneSignal Expo Plugin</h1>
 
-- 🏠 [Homepage](https://github.com/OneSignal/onesignal-expo-plugin#readme)
-- 🖤 [npm](https://www.npmjs.com/package/onesignal-expo-plugin)
+<p align="center">Push notifications, in-app messages, and Live Activities for Expo apps.</p>
 
 ## Overview
 
