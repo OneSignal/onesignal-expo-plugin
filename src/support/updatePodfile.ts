@@ -25,9 +25,27 @@ const ONESIGNAL_POD_LINE_REGEX = /^[ \t]*pod ['"]OneSignalXCFramework(?:\/[^'"]*
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** Reads which modules an existing target's OneSignalXCFramework pods leave out. */
+function excludedModules(podLines: string[]): Required<OneSignalModuleExclusions> {
+  const umbrella = podLines.some((line) => /pod ['"]OneSignalXCFramework['"]/.test(line));
+  const includes = (subspec: string) =>
+    umbrella ||
+    podLines.some(
+      (line) =>
+        line.includes(`OneSignalXCFramework/${subspec}'`) ||
+        line.includes(`OneSignalXCFramework/${subspec}"`),
+    );
+  return {
+    disableLocation: !includes('OneSignalLocation'),
+    disableInAppMessages: !includes('OneSignalInAppMessages'),
+  };
+}
+
 /**
  * Rewrites the OneSignalXCFramework pods inside an existing `target` block so module
  * exclusions apply to targets written by an earlier prebuild. Other pods are left alone.
+ * An unset exclusion keeps that module as the target has it, matching the Podfile env
+ * line and Gradle property, which also keep their last value when the prop is removed.
  */
 export function syncTargetOneSignalPods(
   podfile: string,
@@ -43,8 +61,13 @@ export function syncTargetOneSignalPods(
     if (firstPod === -1) {
       return block;
     }
+    const current = excludedModules(block.match(ONESIGNAL_POD_LINE_REGEX) ?? []);
+    const resolved = {
+      disableLocation: exclusions.disableLocation ?? current.disableLocation,
+      disableInAppMessages: exclusions.disableInAppMessages ?? current.disableInAppMessages,
+    };
     const withoutPods = block.replace(ONESIGNAL_POD_LINE_REGEX, '');
-    const pods = `  ${onesignalExtensionPodDependencies(exclusions)}\n`;
+    const pods = `  ${onesignalExtensionPodDependencies(resolved)}\n`;
     return withoutPods.slice(0, firstPod) + pods + withoutPods.slice(firstPod);
   });
 }

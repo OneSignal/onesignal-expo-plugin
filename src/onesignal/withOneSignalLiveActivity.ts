@@ -80,8 +80,8 @@ const withLiveActivityPodfile: ConfigPlugin<OneSignalPluginProps> = (config, pro
     async (config) => {
       const targetName = resolveLiveActivityTargetName(props);
       const exclusions = {
-        disableLocation: props.disableLocation === true,
-        disableInAppMessages: props.disableInAppMessages === true,
+        disableLocation: props.disableLocation,
+        disableInAppMessages: props.disableInAppMessages,
       };
       await upsertExtensionPodTarget(
         path.join(config.modRequest.projectRoot, 'ios'),

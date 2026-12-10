@@ -105,11 +105,12 @@ properties.
 
 Some App Store reviewers have rejected apps over `OneSignalWebView`, which comes
 from this module. With the module excluded, `OneSignal.InAppMessages` calls are
-ignored and log a warning. Prebuild fails if the installed
+ignored. Android logs a warning once; iOS logs an error on each call. Prebuild fails if the installed
 `react-native-onesignal` is older than 5.7.0, since older versions ignore the
 flag.
 
-Removing the prop leaves the last value in the Podfile and Gradle properties. To
+Removing the prop leaves the last value in the Podfile, including the extension
+targets, and in the Gradle properties. To
 turn the module back on, set `disableInAppMessages: false` or run
 `expo prebuild --clean`.
 

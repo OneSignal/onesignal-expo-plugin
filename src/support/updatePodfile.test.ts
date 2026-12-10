@@ -173,6 +173,33 @@ describe('updatePodfile with an existing NSE target', () => {
   });
 });
 
+describe('updatePodfile when the props are removed', () => {
+  afterEach(async () => {
+    await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  test('keeps the NSE target excluded after a prebuild with the props omitted', async () => {
+    const iosPath = await createIosProject("platform :ios, '15.1'\n");
+
+    await updatePodfile(iosPath, { disableInAppMessages: true });
+    const excluded = await readPodfile(iosPath);
+    await updatePodfile(iosPath, {});
+
+    await expect(readPodfile(iosPath)).resolves.toBe(excluded);
+    expect(excluded).not.toContain('OneSignalInAppMessages');
+  });
+
+  test('restores the module when the prop is explicitly false', async () => {
+    const iosPath = await createIosProject("platform :ios, '15.1'\n");
+
+    await updatePodfile(iosPath, { disableInAppMessages: true });
+    await updatePodfile(iosPath, { disableInAppMessages: false });
+
+    const podfile = await readPodfile(iosPath);
+    expect(podfile).toContain(UMBRELLA_POD);
+  });
+});
+
 describe('syncTargetOneSignalPods', () => {
   test('rewrites only the OneSignal pods in the named widget target', () => {
     const podfile = [
@@ -200,6 +227,25 @@ describe('syncTargetOneSignalPods', () => {
     });
 
     expect(synced).toBe(targetBlock('OneSignalWidget', [UMBRELLA_POD]));
+  });
+
+  test('keeps excluded modules excluded when the props are omitted', () => {
+    const excluded = targetBlock('OneSignalWidget', [pod('OneSignal')]);
+
+    expect(syncTargetOneSignalPods(excluded, 'OneSignalWidget', {})).toBe(excluded);
+  });
+
+  test('keeps an omitted module as the target has it while applying the other prop', () => {
+    const podfile = targetBlock('OneSignalWidget', [
+      pod('OneSignal'),
+      pod('OneSignalInAppMessages'),
+    ]);
+
+    const synced = syncTargetOneSignalPods(podfile, 'OneSignalWidget', {
+      disableInAppMessages: true,
+    });
+
+    expect(synced).toBe(targetBlock('OneSignalWidget', [pod('OneSignal')]));
   });
 
   test('leaves a target without OneSignal pods unchanged', () => {

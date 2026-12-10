@@ -135,8 +135,8 @@ const withOneSignalPodfile: ConfigPlugin<OneSignalPluginProps> = (config, props)
     async (config) => {
       const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
       await updatePodfile(iosRoot, {
-        disableLocation: props.disableLocation === true,
-        disableInAppMessages: props.disableInAppMessages === true,
+        disableLocation: props.disableLocation,
+        disableInAppMessages: props.disableInAppMessages,
       });
       return config;
     },
