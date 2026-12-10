@@ -104,8 +104,8 @@ out of the extension targets. On Android, it writes
 
 Some App Store reviewers have rejected apps over `OneSignalWebView`, which comes
 from this module. Do not call `OneSignal.InAppMessages` APIs when it is
-disabled. This requires a `react-native-onesignal` version that supports the
-`ONESIGNAL_DISABLE_IN_APP_MESSAGES` flag; older versions ignore it.
+disabled. Requires `react-native-onesignal` 5.7.0 or newer; older versions
+ignore the flag and still link the module.
 
 ### Firebase Installation ID (Android)
 

@@ -100,7 +100,8 @@ export type OneSignalPluginProps = {
 
   /**
    * (optional) If true, the native OneSignal in-app messages module will be excluded from iOS and Android builds,
-   * so its web view code is not shipped. Do not call OneSignal.InAppMessages APIs when this is enabled.
+   * so its web view code is not shipped. Requires react-native-onesignal 5.7.0+.
+   * Do not call OneSignal.InAppMessages APIs when this is enabled.
    */
   disableInAppMessages?: boolean;
 
