@@ -72,17 +72,37 @@ export function syncTargetOneSignalPods(
   });
 }
 
-/** Appends `snippet` when the target is missing, otherwise syncs its OneSignal pods. */
+/** Reads the module exclusions an earlier prebuild left in the Podfile env lines. */
+function envExclusions(podfile: string): OneSignalModuleExclusions {
+  const flag = (regex: RegExp) => {
+    const match = podfile.match(regex)?.[0];
+    return match ? /true/.test(match) : undefined;
+  };
+  return {
+    disableLocation: flag(ONESIGNAL_DISABLE_LOCATION_REGEX),
+    disableInAppMessages: flag(ONESIGNAL_DISABLE_IN_APP_MESSAGES_REGEX),
+  };
+}
+
+/**
+ * Appends the target when it is missing, otherwise syncs its OneSignal pods. A new target
+ * takes an unset exclusion from the Podfile env line, so it matches the app target.
+ */
 export async function upsertExtensionPodTarget(
   iosPath: string,
   targetName: string,
-  snippet: string,
+  buildSnippet: (exclusions: OneSignalModuleExclusions) => string,
   exclusions: OneSignalModuleExclusions,
 ) {
   const podfilePath = `${iosPath}/Podfile`;
   const podfile = await FileManager.readFile(podfilePath);
 
   if (!new RegExp(`target ['"]${escapeRegExp(targetName)}['"]`).test(podfile)) {
+    const fromEnv = envExclusions(podfile);
+    const snippet = buildSnippet({
+      disableLocation: exclusions.disableLocation ?? fromEnv.disableLocation,
+      disableInAppMessages: exclusions.disableInAppMessages ?? fromEnv.disableInAppMessages,
+    });
     await fs.appendFile(podfilePath, snippet);
     OneSignalLog.log(`${targetName} target added to Podfile.`);
     return;
@@ -96,12 +116,7 @@ export async function upsertExtensionPodTarget(
 }
 
 export function updatePodfile(iosPath: string, exclusions: OneSignalModuleExclusions = {}) {
-  return upsertExtensionPodTarget(
-    iosPath,
-    NSE_TARGET_NAME,
-    nsePodfileSnippet(exclusions),
-    exclusions,
-  );
+  return upsertExtensionPodTarget(iosPath, NSE_TARGET_NAME, nsePodfileSnippet, exclusions);
 }
 
 async function setPodfileEnvFlag(

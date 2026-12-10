@@ -1,8 +1,16 @@
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import { tmpdir } from 'os';
+import path from 'path';
+
 import type { ExpoConfig } from 'expo/config';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import { OneSignalLog } from '../support/OneSignalLog';
 import type { OneSignalPluginProps } from '../types';
+
+type DangerousModAction = (config: Record<string, unknown>) => unknown;
+
+const iosDangerousMods = vi.hoisted((): DangerousModAction[] => []);
 
 vi.mock('expo/config-plugins', () => {
   const passthrough = (_config: unknown, _fn: unknown) => _config;
@@ -10,7 +18,12 @@ vi.mock('expo/config-plugins', () => {
     withEntitlementsPlist: passthrough,
     withInfoPlist: passthrough,
     withXcodeProject: passthrough,
-    withDangerousMod: passthrough,
+    withDangerousMod: (config: unknown, [platform, action]: [string, DangerousModAction]) => {
+      if (platform === 'ios') {
+        iosDangerousMods.push(action);
+      }
+      return config;
+    },
     IOSConfig: {
       Paths: { getSourceRoot: () => '' },
       XcodeUtils: {
@@ -173,5 +186,67 @@ describe('resolveDevTeam', () => {
 
     expect(resolveDevTeam(config, defaultProps)).toBeUndefined();
     expect(logSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('withOneSignalIos Podfile mods', () => {
+  const tempDirs: string[] = [];
+  const INITIAL_PODFILE = "platform :ios, '15.1'\n";
+
+  afterEach(async () => {
+    iosDangerousMods.length = 0;
+    await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  async function createProject(reactNativeOneSignalVersion: string): Promise<string> {
+    const projectRoot = await mkdtemp(path.join(tmpdir(), 'onesignal-ios-'));
+    tempDirs.push(projectRoot);
+    const packageDir = path.join(projectRoot, 'node_modules', 'react-native-onesignal');
+    await mkdir(packageDir, { recursive: true });
+    await mkdir(path.join(projectRoot, 'ios'));
+    await writeFile(path.join(projectRoot, 'package.json'), '{}');
+    await writeFile(
+      path.join(packageDir, 'package.json'),
+      JSON.stringify({ name: 'react-native-onesignal', version: reactNativeOneSignalVersion }),
+    );
+    await writeFile(path.join(projectRoot, 'ios', 'Podfile'), INITIAL_PODFILE);
+    return projectRoot;
+  }
+
+  const readPodfile = (projectRoot: string) =>
+    readFile(path.join(projectRoot, 'ios', 'Podfile'), 'utf8');
+
+  /** Runs the registered ios dangerous mods the way Expo does: last registered first. */
+  async function prebuild(projectRoot: string, props: OneSignalPluginProps) {
+    const { withOneSignalIos } = await import('./withOneSignalIos');
+    iosDangerousMods.length = 0;
+    const config = withOneSignalIos(
+      makeConfig({ ios: { bundleIdentifier: 'com.example.app' } }),
+      props,
+    );
+    for (const action of [...iosDangerousMods].reverse()) {
+      await action({ ...config, modRequest: { projectRoot } });
+    }
+  }
+
+  test('fails the in-app messages version check before writing the Podfile', async () => {
+    const projectRoot = await createProject('5.6.1');
+
+    await expect(
+      prebuild(projectRoot, { ...defaultProps, disableInAppMessages: true }),
+    ).rejects.toThrow('requires react-native-onesignal 5.7.0');
+    await expect(readPodfile(projectRoot)).resolves.toBe(INITIAL_PODFILE);
+  });
+
+  test('keeps the NSE target excluded when the prop is removed', async () => {
+    const projectRoot = await createProject('5.7.0');
+
+    await prebuild(projectRoot, { ...defaultProps, disableInAppMessages: true });
+    const excluded = await readPodfile(projectRoot);
+    await prebuild(projectRoot, defaultProps);
+
+    expect(excluded).toContain("ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'true'");
+    expect(excluded).not.toContain('OneSignalInAppMessages');
+    await expect(readPodfile(projectRoot)).resolves.toBe(excluded);
   });
 });

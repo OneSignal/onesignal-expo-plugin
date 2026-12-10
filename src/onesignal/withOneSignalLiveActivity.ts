@@ -86,7 +86,7 @@ const withLiveActivityPodfile: ConfigPlugin<OneSignalPluginProps> = (config, pro
       await upsertExtensionPodTarget(
         path.join(config.modRequest.projectRoot, 'ios'),
         targetName,
-        liveActivityPodfileSnippet(targetName, exclusions),
+        (resolved) => liveActivityPodfileSnippet(targetName, resolved),
         exclusions,
       );
       return config;

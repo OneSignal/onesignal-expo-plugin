@@ -169,14 +169,27 @@ const withInAppMessagesModulePodfile: ConfigPlugin<OneSignalPluginProps> = (conf
     'ios',
     async (config) => {
       const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
-      if (disableInAppMessages) {
-        assertMinReactNativeOneSignalVersion(
-          config.modRequest.projectRoot,
-          MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
-          'disableInAppMessages',
-        );
-      }
       await updatePodfileInAppMessagesModule(iosRoot, disableInAppMessages);
+      return config;
+    },
+  ]);
+};
+
+// Expo runs the last registered dangerous mod first, so registering this last makes the
+// check fail before any Podfile write.
+const withInAppMessagesVersionCheck: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  if (props.disableInAppMessages !== true) {
+    return config;
+  }
+
+  return withDangerousMod(config, [
+    'ios',
+    (config) => {
+      assertMinReactNativeOneSignalVersion(
+        config.modRequest.projectRoot,
+        MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
+        'disableInAppMessages',
+      );
       return config;
     },
   ]);
@@ -385,5 +398,6 @@ export const withOneSignalIos: ConfigPlugin<OneSignalPluginProps> = (config, pro
   if (!props.disableNSE || props.liveActivities) {
     config = withEasManagedCredentials(config, props);
   }
+  config = withInAppMessagesVersionCheck(config, props);
   return config;
 };

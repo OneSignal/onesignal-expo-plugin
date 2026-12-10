@@ -189,6 +189,28 @@ describe('updatePodfile when the props are removed', () => {
     expect(excluded).not.toContain('OneSignalInAppMessages');
   });
 
+  test('takes omitted props for a new NSE target from the Podfile env lines', async () => {
+    const iosPath = await createIosProject(
+      "ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'true'\nENV['ONESIGNAL_DISABLE_LOCATION'] = 'false'\nplatform :ios, '15.1'\n",
+    );
+
+    await updatePodfile(iosPath, {});
+
+    const podfile = await readPodfile(iosPath);
+    expect(podfile).toContain(pod('OneSignal'));
+    expect(podfile).toContain(pod('OneSignalLocation'));
+    expect(podfile).not.toContain('OneSignalXCFramework/OneSignalInAppMessages');
+    expect(podfile).not.toContain(UMBRELLA_POD);
+  });
+
+  test('uses the umbrella pod for a new NSE target with no env lines', async () => {
+    const iosPath = await createIosProject("platform :ios, '15.1'\n");
+
+    await updatePodfile(iosPath, {});
+
+    await expect(readPodfile(iosPath)).resolves.toContain(UMBRELLA_POD);
+  });
+
   test('restores the module when the prop is explicitly false', async () => {
     const iosPath = await createIosProject("platform :ios, '15.1'\n");
 
