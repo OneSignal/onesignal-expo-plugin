@@ -30,9 +30,9 @@ Tap **Check In-App Messages Module**. It calls `OneSignal.InAppMessages.setPause
 - `true`: the module is excluded. The SDK ignores the setter and logs that the module is missing (an error on iOS, a single warning on Android).
 - `false`: the module is still linked.
 
-The OneSignal Expo plugin configures native dependency resolution so the app builds without the OneSignal in-app messages module. It uses `react-native-onesignal` 5.7.0, the first version that reads `ONESIGNAL_DISABLE_IN_APP_MESSAGES`.
-
 ## Native Configuration
+
+The OneSignal Expo plugin configures native dependency resolution so the app builds without the OneSignal in-app messages module. It uses `react-native-onesignal` 5.7.0, the first version that reads `ONESIGNAL_DISABLE_IN_APP_MESSAGES`.
 
 `app.config.ts` enables:
 
