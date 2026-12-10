@@ -5,6 +5,7 @@ import path from 'path';
 import { afterEach, describe, expect, test } from 'vite-plus/test';
 
 import {
+  syncTargetOneSignalPods,
   updatePodfile,
   updatePodfileInAppMessagesModule,
   updatePodfileLocationModule,
@@ -108,5 +109,104 @@ describe('updatePodfile', () => {
     expect(podfile).toContain(
       "pod 'OneSignalXCFramework/OneSignalInAppMessages', '>= 5.0', '< 6.0'",
     );
+  });
+});
+
+const UMBRELLA_POD = "pod 'OneSignalXCFramework', '>= 5.0', '< 6.0'";
+const pod = (subspec: string) => `pod 'OneSignalXCFramework/${subspec}', '>= 5.0', '< 6.0'`;
+
+const targetBlock = (targetName: string, pods: string[]) => `
+target '${targetName}' do
+  ${pods.join('\n  ')}
+  use_frameworks! :linkage => podfile_properties['ios.useFrameworks'].to_sym if podfile_properties['ios.useFrameworks']
+end`;
+
+describe('updatePodfile with an existing NSE target', () => {
+  afterEach(async () => {
+    await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  test('drops in-app messages from an umbrella pod written by an earlier prebuild', async () => {
+    const iosPath = await createIosProject(
+      `platform :ios, '15.1'\n${targetBlock('OneSignalNotificationServiceExtension', [UMBRELLA_POD])}`,
+    );
+
+    await updatePodfile(iosPath, { disableInAppMessages: true });
+
+    const podfile = await readPodfile(iosPath);
+    expect(podfile).not.toContain(UMBRELLA_POD);
+    expect(podfile).not.toContain('OneSignalInAppMessages');
+    expect(podfile).toContain(pod('OneSignal'));
+    expect(podfile).toContain(pod('OneSignalLocation'));
+    expect(podfile.match(/target 'OneSignalNotificationServiceExtension'/g)).toHaveLength(1);
+  });
+
+  test('drops in-app messages from a block written for disableLocation', async () => {
+    const iosPath = await createIosProject(
+      targetBlock('OneSignalNotificationServiceExtension', [
+        pod('OneSignal'),
+        pod('OneSignalInAppMessages'),
+      ]),
+    );
+
+    await updatePodfile(iosPath, { disableLocation: true, disableInAppMessages: true });
+
+    const podfile = await readPodfile(iosPath);
+    expect(podfile).toContain(pod('OneSignal'));
+    expect(podfile).not.toContain('OneSignalInAppMessages');
+    expect(podfile).not.toContain('OneSignalLocation');
+  });
+
+  test('restores the umbrella pod when the flag is switched back to false', async () => {
+    const iosPath = await createIosProject(
+      targetBlock('OneSignalNotificationServiceExtension', [
+        pod('OneSignal'),
+        pod('OneSignalLocation'),
+      ]),
+    );
+
+    await updatePodfile(iosPath, { disableInAppMessages: false });
+
+    const podfile = await readPodfile(iosPath);
+    expect(podfile).toContain(UMBRELLA_POD);
+    expect(podfile).not.toContain(pod('OneSignal'));
+  });
+});
+
+describe('syncTargetOneSignalPods', () => {
+  test('rewrites only the OneSignal pods in the named widget target', () => {
+    const podfile = [
+      targetBlock('OneSignalNotificationServiceExtension', [UMBRELLA_POD]),
+      targetBlock('OneSignalWidget', [UMBRELLA_POD, "pod 'SomeOtherPod'"]),
+    ].join('\n');
+
+    const synced = syncTargetOneSignalPods(podfile, 'OneSignalWidget', {
+      disableInAppMessages: true,
+    });
+
+    const [nse, widget] = synced.split("target 'OneSignalWidget' do");
+    expect(nse).toContain(UMBRELLA_POD);
+    expect(widget).not.toContain(UMBRELLA_POD);
+    expect(widget).not.toContain('OneSignalInAppMessages');
+    expect(widget).toContain(pod('OneSignal'));
+    expect(widget).toContain("pod 'SomeOtherPod'");
+  });
+
+  test('restores the widget umbrella pod when the flag is switched back to false', () => {
+    const podfile = targetBlock('OneSignalWidget', [pod('OneSignal'), pod('OneSignalLocation')]);
+
+    const synced = syncTargetOneSignalPods(podfile, 'OneSignalWidget', {
+      disableInAppMessages: false,
+    });
+
+    expect(synced).toBe(targetBlock('OneSignalWidget', [UMBRELLA_POD]));
+  });
+
+  test('leaves a target without OneSignal pods unchanged', () => {
+    const podfile = targetBlock('OneSignalWidget', ["pod 'SomeOtherPod'"]);
+
+    expect(
+      syncTargetOneSignalPods(podfile, 'OneSignalWidget', { disableInAppMessages: true }),
+    ).toBe(podfile);
   });
 });

@@ -20,7 +20,7 @@ export type OneSignalModuleExclusions = {
 
 const ONESIGNAL_POD_VERSION = "'>= 5.0', '< 6.0'";
 
-const onesignalExtensionPodDependencies = ({
+export const onesignalExtensionPodDependencies = ({
   disableLocation,
   disableInAppMessages,
 }: OneSignalModuleExclusions): string => {

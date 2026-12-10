@@ -3,8 +3,8 @@ import fs from 'fs/promises';
 import { FileManager } from './FileManager';
 import {
   NSE_TARGET_NAME,
-  NSE_PODFILE_REGEX,
   nsePodfileSnippet,
+  onesignalExtensionPodDependencies,
   OneSignalModuleExclusions,
 } from './iosConstants';
 import { OneSignalLog } from './OneSignalLog';
@@ -21,17 +21,64 @@ const ONESIGNAL_DISABLE_IN_APP_MESSAGES_REGEX = new RegExp(
   'm',
 );
 
-export async function updatePodfile(iosPath: string, exclusions: OneSignalModuleExclusions = {}) {
-  const podfile = await FileManager.readFile(`${iosPath}/Podfile`);
-  const matches = podfile.match(NSE_PODFILE_REGEX);
+const ONESIGNAL_POD_LINE_REGEX = /^[ \t]*pod ['"]OneSignalXCFramework(?:\/[^'"]*)?['"].*\n?/gm;
 
-  if (matches) {
-    OneSignalLog.log(`${NSE_TARGET_NAME} target already added to Podfile. Skipping...`);
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Rewrites the OneSignalXCFramework pods inside an existing `target` block so module
+ * exclusions apply to targets written by an earlier prebuild. Other pods are left alone.
+ */
+export function syncTargetOneSignalPods(
+  podfile: string,
+  targetName: string,
+  exclusions: OneSignalModuleExclusions,
+): string {
+  const blockRegex = new RegExp(
+    `^target ['"]${escapeRegExp(targetName)}['"] do\\n[\\s\\S]*?^end\\b`,
+    'm',
+  );
+  return podfile.replace(blockRegex, (block) => {
+    const firstPod = block.search(ONESIGNAL_POD_LINE_REGEX);
+    if (firstPod === -1) {
+      return block;
+    }
+    const withoutPods = block.replace(ONESIGNAL_POD_LINE_REGEX, '');
+    const pods = `  ${onesignalExtensionPodDependencies(exclusions)}\n`;
+    return withoutPods.slice(0, firstPod) + pods + withoutPods.slice(firstPod);
+  });
+}
+
+/** Appends `snippet` when the target is missing, otherwise syncs its OneSignal pods. */
+export async function upsertExtensionPodTarget(
+  iosPath: string,
+  targetName: string,
+  snippet: string,
+  exclusions: OneSignalModuleExclusions,
+) {
+  const podfilePath = `${iosPath}/Podfile`;
+  const podfile = await FileManager.readFile(podfilePath);
+
+  if (!new RegExp(`target ['"]${escapeRegExp(targetName)}['"]`).test(podfile)) {
+    await fs.appendFile(podfilePath, snippet);
+    OneSignalLog.log(`${targetName} target added to Podfile.`);
     return;
   }
 
-  await fs.appendFile(`${iosPath}/Podfile`, nsePodfileSnippet(exclusions));
-  OneSignalLog.log(`${NSE_TARGET_NAME} target added to Podfile.`);
+  const synced = syncTargetOneSignalPods(podfile, targetName, exclusions);
+  if (synced !== podfile) {
+    await fs.writeFile(podfilePath, synced);
+    OneSignalLog.log(`${targetName} target OneSignal pods updated in Podfile.`);
+  }
+}
+
+export function updatePodfile(iosPath: string, exclusions: OneSignalModuleExclusions = {}) {
+  return upsertExtensionPodTarget(
+    iosPath,
+    NSE_TARGET_NAME,
+    nsePodfileSnippet(exclusions),
+    exclusions,
+  );
 }
 
 async function setPodfileEnvFlag(

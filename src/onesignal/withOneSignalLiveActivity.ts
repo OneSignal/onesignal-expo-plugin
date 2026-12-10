@@ -26,10 +26,10 @@ import {
   LIVE_ACTIVITY_TARGET_NAME,
   LIVE_ACTIVITY_WIDGET_FILE,
   TARGETED_DEVICE_FAMILY,
-  liveActivityPodfileRegex,
   liveActivityPodfileSnippet,
 } from '../support/iosConstants';
 import { OneSignalLog } from '../support/OneSignalLog';
+import { upsertExtensionPodTarget } from '../support/updatePodfile';
 import { OneSignalPluginProps } from '../types';
 
 /** Resolve the widget extension target name, defaulting when unset. */
@@ -73,28 +73,22 @@ const withLiveActivityInfoPlist: ConfigPlugin<OneSignalPluginProps> = (config) =
   });
 };
 
-/** Append a Widget Extension target block to the Podfile (idempotent). */
+/** Add the Widget Extension target to the Podfile, or sync its OneSignal pods if present. */
 const withLiveActivityPodfile: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
   return withDangerousMod(config, [
     'ios',
     async (config) => {
       const targetName = resolveLiveActivityTargetName(props);
-      const podfilePath = path.join(config.modRequest.projectRoot, 'ios', 'Podfile');
-      const podfile = await FileManager.readFile(podfilePath);
-
-      if (liveActivityPodfileRegex(targetName).test(podfile)) {
-        OneSignalLog.log(`${targetName} target already added to Podfile. Skipping...`);
-        return config;
-      }
-
-      await fs.promises.appendFile(
-        podfilePath,
-        liveActivityPodfileSnippet(targetName, {
-          disableLocation: props.disableLocation === true,
-          disableInAppMessages: props.disableInAppMessages === true,
-        }),
+      const exclusions = {
+        disableLocation: props.disableLocation === true,
+        disableInAppMessages: props.disableInAppMessages === true,
+      };
+      await upsertExtensionPodTarget(
+        path.join(config.modRequest.projectRoot, 'ios'),
+        targetName,
+        liveActivityPodfileSnippet(targetName, exclusions),
+        exclusions,
       );
-      OneSignalLog.log(`${targetName} target added to Podfile.`);
       return config;
     },
   ]);

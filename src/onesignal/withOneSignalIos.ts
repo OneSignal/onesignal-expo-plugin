@@ -30,6 +30,10 @@ import {
 import NseUpdaterManager from '../support/NseUpdaterManager';
 import { OneSignalLog } from '../support/OneSignalLog';
 import {
+  assertMinReactNativeOneSignalVersion,
+  MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
+} from '../support/reactNativeOneSignalVersion';
+import {
   updatePodfile,
   updatePodfileInAppMessagesModule,
   updatePodfileLocationModule,
@@ -165,6 +169,13 @@ const withInAppMessagesModulePodfile: ConfigPlugin<OneSignalPluginProps> = (conf
     'ios',
     async (config) => {
       const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
+      if (disableInAppMessages) {
+        assertMinReactNativeOneSignalVersion(
+          config.modRequest.projectRoot,
+          MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
+          'disableInAppMessages',
+        );
+      }
       await updatePodfileInAppMessagesModule(iosRoot, disableInAppMessages);
       return config;
     },

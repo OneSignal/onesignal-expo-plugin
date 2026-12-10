@@ -99,13 +99,19 @@ properties.
 When `disableInAppMessages` is enabled, the plugin excludes the native in-app
 messages module the same way as `disableLocation`. On iOS, it writes
 `ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES']` to the Podfile and leaves the module
-out of the extension targets. On Android, it writes
-`onesignal.disableInAppMessages=true` to the generated Gradle properties.
+out of the extension targets, including targets added by an earlier prebuild. On
+Android, it writes `onesignal.disableInAppMessages=true` to the generated Gradle
+properties.
 
 Some App Store reviewers have rejected apps over `OneSignalWebView`, which comes
-from this module. Do not call `OneSignal.InAppMessages` APIs when it is
-disabled. Requires `react-native-onesignal` 5.7.0 or newer; older versions
-ignore the flag and still link the module.
+from this module. With the module excluded, `OneSignal.InAppMessages` calls are
+ignored and log a warning. Prebuild fails if the installed
+`react-native-onesignal` is older than 5.7.0, since older versions ignore the
+flag.
+
+Removing the prop leaves the last value in the Podfile and Gradle properties. To
+turn the module back on, set `disableInAppMessages: false` or run
+`expo prebuild --clean`.
 
 ### Firebase Installation ID (Android)
 
