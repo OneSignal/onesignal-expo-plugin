@@ -17,7 +17,7 @@ vp run ios
 vp run android
 ```
 
-The OneSignal Expo plugin configures native dependency resolution so the app builds without the OneSignal in-app messages module. This needs a `react-native-onesignal` version that supports `ONESIGNAL_DISABLE_IN_APP_MESSAGES`; older versions still link the module.
+The OneSignal Expo plugin configures native dependency resolution so the app builds without the OneSignal in-app messages module. It uses `react-native-onesignal` 5.7.0, the first version that reads `ONESIGNAL_DISABLE_IN_APP_MESSAGES`.
 
 ## Native Configuration
 
