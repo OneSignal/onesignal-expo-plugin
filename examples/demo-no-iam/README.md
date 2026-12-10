@@ -1,6 +1,6 @@
 # OneSignal Expo No-IAM Demo
 
-This is a small Expo app for testing `disableInAppMessages: true` in the OneSignal Expo plugin. It initializes OneSignal, requests push permission, and avoids in-app message features.
+This is a small Expo app for testing `disableInAppMessages: true` in the OneSignal Expo plugin. It initializes OneSignal, requests push permission, and checks whether the in-app messages module was excluded.
 
 ## Setup
 
@@ -16,6 +16,19 @@ cp .env.example .env
 vp run ios
 vp run android
 ```
+
+After changing the plugin or `app.config.ts`, regenerate the native projects:
+
+```sh
+vp run clean
+```
+
+## Check the exclusion
+
+Tap **Check In-App Messages Module**. It calls `OneSignal.InAppMessages.setPaused(false)`, then shows what `getPaused()` returns:
+
+- `true`: the module is excluded. The SDK ignores the setter and logs that the module is missing (an error on iOS, a single warning on Android).
+- `false`: the module is still linked.
 
 The OneSignal Expo plugin configures native dependency resolution so the app builds without the OneSignal in-app messages module. It uses `react-native-onesignal` 5.7.0, the first version that reads `ONESIGNAL_DISABLE_IN_APP_MESSAGES`.
 

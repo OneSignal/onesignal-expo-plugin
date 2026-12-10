@@ -72,11 +72,20 @@ export default function App() {
     }
   }, [refreshPushState]);
 
-  const testInAppMessagesCall = useCallback(() => {
+  // An excluded module ignores setPaused(false) and reports paused, so getPaused() tells
+  // the two builds apart. addTrigger can't: it returns quietly either way.
+  const checkInAppMessagesModule = useCallback(async () => {
     try {
-      OneSignal.InAppMessages.addTrigger('demo_trigger', 'true');
+      OneSignal.InAppMessages.setPaused(false);
+      const paused = await OneSignal.InAppMessages.getPaused();
+      Alert.alert(
+        `getPaused() returned ${paused}`,
+        paused
+          ? 'The in-app messages module is excluded. The SDK also logs that the module is missing.'
+          : 'The in-app messages module is still linked.',
+      );
     } catch (error) {
-      console.error('OneSignal.InAppMessages.addTrigger failed:', error);
+      Alert.alert('In-App Messages Check Failed', String(error));
     }
   }, []);
 
@@ -279,17 +288,17 @@ export default function App() {
           <Text style={styles.sectionTitle}>In-App Messages Module</Text>
           <View style={styles.card}>
             <Text style={styles.body}>
-              This demo initializes OneSignal and requests notification permission without using
-              in-app messages. Native build configuration excludes the OneSignal in-app messages
-              module.
+              Native build configuration excludes the OneSignal in-app messages module. The check
+              calls setPaused(false), then getPaused(): true means the module is excluded, false
+              means it is still linked.
             </Text>
             <View style={styles.moduleButtonWrap}>
               <TouchableOpacity
                 style={styles.outlinedButton}
-                onPress={testInAppMessagesCall}
+                onPress={checkInAppMessagesModule}
                 activeOpacity={0.8}
               >
-                <Text style={styles.outlinedButtonText}>TEST IN-APP MESSAGES CALL</Text>
+                <Text style={styles.outlinedButtonText}>CHECK IN-APP MESSAGES MODULE</Text>
               </TouchableOpacity>
             </View>
           </View>
