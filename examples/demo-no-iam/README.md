@@ -23,6 +23,12 @@ After changing the plugin or `app.config.ts`, regenerate the native projects:
 vp run clean
 ```
 
+After pulling dependency changes, also reinstall:
+
+```sh
+FORCE_SETUP=1 vp run clean
+```
+
 ## Check the exclusion
 
 Tap **Check In-App Messages Module**. It calls `OneSignal.InAppMessages.setPaused(false)`, then shows what `getPaused()` returns:
