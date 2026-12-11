@@ -17,6 +17,18 @@ vp run ios
 vp run android
 ```
 
+After changing the plugin or `app.config.ts`, regenerate the native projects:
+
+```sh
+vp run clean
+```
+
+After pulling dependency changes, also reinstall:
+
+```sh
+FORCE_SETUP=1 vp run clean
+```
+
 The OneSignal Expo plugin configures native dependency resolution so the app builds without the OneSignal location module.
 
 ## Native Configuration
