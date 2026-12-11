@@ -1,0 +1,30 @@
+diff --git a/scripts/spm/plugin.js b/scripts/spm/plugin.js
+index 39f8648013617930b9286eee3a8ca7050ea0f986..42234cdf20155dc073a2f737e76b4568e6c99762 100644
+--- a/scripts/spm/plugin.js
++++ b/scripts/spm/plugin.js
+@@ -899,13 +899,24 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
+   const linkedSpmPackages = selectSpmPackages(spmPackages, emitContext.podfileProperties).map(
+     ({ pkg }) => pkg
+   );
++  // Podspec dependencies on React Native autolinked libraries become local packages.
++  const libraryPackages = podspec.dependencies
++    .filter((dep) =>
++      fs.existsSync(path.join(emitContext.reactNativeLibsDir, dep, 'Package.swift'))
++    )
++    .map((dep) => ({
++      name: dep,
++      path: path.join(emitContext.reactNativeLibsDir, dep),
++      productName: dep,
++      iosDeploymentTarget: null,
++    }));
+   return emitPureSwiftSourcePackage(
+     {
+       moduleRoot,
+       product: productName,
+       iosDeploymentTarget,
+       spmPackages: linkedSpmPackages,
+-      expoPackages: expoPackages ?? [],
++      expoPackages: [...(expoPackages ?? []), ...libraryPackages],
+       sources,
+     },
+     emitContext

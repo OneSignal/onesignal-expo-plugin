@@ -203,6 +203,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     experiments: {
       typedRoutes: true,
       reactCompiler: true,
+      swiftPackageManager: true,
     },
   });
   return withFirebaseMessagingForFid(expoConfig);
