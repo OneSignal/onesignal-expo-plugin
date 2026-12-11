@@ -203,6 +203,16 @@ describe('updatePodfile when the props are removed', () => {
     expect(podfile).not.toContain(UMBRELLA_POD);
   });
 
+  test('ignores the legacy location global for a new NSE target', async () => {
+    const iosPath = await createIosProject(
+      "$OneSignalDisableLocation = true\nplatform :ios, '15.1'\n",
+    );
+
+    await updatePodfile(iosPath, {});
+
+    await expect(readPodfile(iosPath)).resolves.toContain(UMBRELLA_POD);
+  });
+
   test('uses the umbrella pod for a new NSE target with no env lines', async () => {
     const iosPath = await createIosProject("platform :ios, '15.1'\n");
 

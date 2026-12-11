@@ -16,6 +16,10 @@ const ONESIGNAL_DISABLE_LOCATION_REGEX = new RegExp(
   `^(?:${envFlagPattern('ONESIGNAL_DISABLE_LOCATION')}|\\$OneSignalDisableLocation\\s*=\\s*(?:true|false))\\s*$`,
   'm',
 );
+const ONESIGNAL_DISABLE_LOCATION_ENV_REGEX = new RegExp(
+  `^${envFlagPattern('ONESIGNAL_DISABLE_LOCATION')}\\s*$`,
+  'm',
+);
 const ONESIGNAL_DISABLE_IN_APP_MESSAGES_REGEX = new RegExp(
   `^${envFlagPattern('ONESIGNAL_DISABLE_IN_APP_MESSAGES')}\\s*$`,
   'm',
@@ -79,7 +83,8 @@ function envExclusions(podfile: string): OneSignalModuleExclusions {
     return match ? /true/.test(match) : undefined;
   };
   return {
-    disableLocation: flag(ONESIGNAL_DISABLE_LOCATION_REGEX),
+    // react-native-onesignal reads only the ENV line, not the legacy global.
+    disableLocation: flag(ONESIGNAL_DISABLE_LOCATION_ENV_REGEX),
     disableInAppMessages: flag(ONESIGNAL_DISABLE_IN_APP_MESSAGES_REGEX),
   };
 }
