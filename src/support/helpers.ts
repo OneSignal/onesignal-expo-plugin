@@ -21,6 +21,7 @@ const ONESIGNAL_PLUGIN_PROPS = [
   'nseBundleIdentifier',
   'disableNSE',
   'disableLocation',
+  'disableInAppMessages',
   'enableFirebaseInstallationId',
   'sounds',
   'liveActivities',
@@ -108,6 +109,10 @@ export function validatePluginProps(props: any): void {
 
   if (props.disableLocation !== undefined && typeof props.disableLocation !== 'boolean') {
     throw new Error("OneSignal Expo Plugin: 'disableLocation' must be a boolean.");
+  }
+
+  if (props.disableInAppMessages !== undefined && typeof props.disableInAppMessages !== 'boolean') {
+    throw new Error("OneSignal Expo Plugin: 'disableInAppMessages' must be a boolean.");
   }
 
   if (

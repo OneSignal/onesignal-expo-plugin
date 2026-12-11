@@ -3,8 +3,7 @@
  * @see https://documentation.onesignal.com/docs/react-native-sdk-setup#step-4-install-for-ios-using-cocoapods-for-ios-apps
  */
 
-import { existsSync, mkdirSync, writeFileSync, copyFileSync, readFileSync } from 'fs';
-import { createRequire } from 'module';
+import { existsSync, mkdirSync, writeFileSync, copyFileSync } from 'fs';
 import { resolve, parse, basename } from 'path';
 
 import { generateImageAsync } from '@expo/image-utils';
@@ -21,10 +20,15 @@ import {
 
 import { parseColorToARGB } from '../support/helpers';
 import { OneSignalLog } from '../support/OneSignalLog';
+import {
+  assertMinReactNativeOneSignalVersion,
+  MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
+} from '../support/reactNativeOneSignalVersion';
 import { OneSignalPluginProps } from '../types';
 
 const RESOURCE_ROOT_PATH = 'android/app/src/main/res/';
 const ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY = 'onesignal.disableLocation';
+const ONESIGNAL_DISABLE_IN_APP_MESSAGES_GRADLE_PROPERTY = 'onesignal.disableInAppMessages';
 export const FIREBASE_INSTALLATION_ID_META_DATA = 'firebase_messaging_installation_id_enabled';
 export const MIN_FID_REACT_NATIVE_ONESIGNAL_VERSION = '5.5.16';
 
@@ -139,32 +143,43 @@ type GradlePropertiesItem =
   | { type: 'empty' }
   | { type: 'property'; key: string; value: string };
 
-const withLocationModuleGradleProperty: ConfigPlugin<OneSignalPluginProps> = (
-  config,
-  onesignalProps,
-) => {
-  if (onesignalProps.disableLocation == null) {
+const setGradleProperty = (properties: GradlePropertiesItem[], key: string, value: string) => {
+  const property: GradlePropertiesItem = { type: 'property', key, value };
+  const existingIndex = properties.findIndex(
+    (entry) => entry.type === 'property' && entry.key === key,
+  );
+
+  if (existingIndex === -1) {
+    properties.push(property);
+  } else {
+    properties[existingIndex] = property;
+  }
+};
+
+const withModuleGradleProperties: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  const flags = [
+    [ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY, props.disableLocation],
+    [ONESIGNAL_DISABLE_IN_APP_MESSAGES_GRADLE_PROPERTY, props.disableInAppMessages],
+  ] as const;
+
+  if (flags.every(([, value]) => value == null)) {
     return config;
   }
 
   return withGradleProperties(config, (config) => {
-    const properties = config.modResults as GradlePropertiesItem[];
-    const existingIndex = properties.findIndex(
-      (entry) =>
-        entry.type === 'property' && entry.key === ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY,
-    );
-    const property: GradlePropertiesItem = {
-      type: 'property',
-      key: ONESIGNAL_DISABLE_LOCATION_GRADLE_PROPERTY,
-      value: onesignalProps.disableLocation ? 'true' : 'false',
-    };
-
-    if (existingIndex === -1) {
-      properties.push(property);
-    } else {
-      properties[existingIndex] = property;
+    if (props.disableInAppMessages) {
+      assertMinReactNativeOneSignalVersion(
+        config.modRequest?.projectRoot,
+        MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
+        'disableInAppMessages',
+      );
     }
-
+    const properties = config.modResults as GradlePropertiesItem[];
+    for (const [key, value] of flags) {
+      if (value != null) {
+        setGradleProperty(properties, key, value ? 'true' : 'false');
+      }
+    }
     return config;
   });
 };
@@ -190,7 +205,13 @@ const withFirebaseInstallationIdManifest: ConfigPlugin<OneSignalPluginProps> = (
 
   return withAndroidManifest(config, (config) => {
     if (enabled) {
-      assertFidCapableReactNativeOneSignal(config.modRequest?.projectRoot);
+      // Older SDKs only use the legacy FCM token API, which Firebase disables once the flag is on
+      // and firebase-messaging is 25.1+, so push registration fails with no fallback.
+      assertMinReactNativeOneSignalVersion(
+        config.modRequest?.projectRoot,
+        MIN_FID_REACT_NATIVE_ONESIGNAL_VERSION,
+        'enableFirebaseInstallationId',
+      );
     }
     const mainApplication = AndroidConfig.Manifest.getMainApplicationOrThrow(config.modResults);
     if (enabled) {
@@ -208,47 +229,6 @@ const withFirebaseInstallationIdManifest: ConfigPlugin<OneSignalPluginProps> = (
     return config;
   });
 };
-
-// Older SDKs only use the legacy FCM token API, which Firebase disables once the flag is on
-// and firebase-messaging is 25.1+, so push registration fails with no fallback.
-function assertFidCapableReactNativeOneSignal(projectRoot: string | undefined) {
-  if (!projectRoot) {
-    return;
-  }
-  const version = getInstalledReactNativeOneSignalVersion(projectRoot);
-  if (version && compareVersions(version, MIN_FID_REACT_NATIVE_ONESIGNAL_VERSION) < 0) {
-    throw new Error(
-      `onesignal-expo-plugin: 'enableFirebaseInstallationId' requires react-native-onesignal ${MIN_FID_REACT_NATIVE_ONESIGNAL_VERSION} or newer, but ${version} is installed. Upgrade react-native-onesignal or remove 'enableFirebaseInstallationId'.`,
-    );
-  }
-}
-
-function getInstalledReactNativeOneSignalVersion(projectRoot: string): string | undefined {
-  try {
-    const projectRequire = createRequire(resolve(projectRoot, 'package.json'));
-    const packageJsonPath = projectRequire.resolve('react-native-onesignal/package.json');
-    return JSON.parse(readFileSync(packageJsonPath, 'utf8')).version;
-  } catch {
-    return undefined;
-  }
-}
-
-function compareVersions(a: string, b: string): number {
-  const toParts = (version: string) =>
-    version
-      .split('-')[0]
-      .split('.')
-      .map((part) => parseInt(part, 10) || 0);
-  const left = toParts(a);
-  const right = toParts(b);
-  for (let i = 0; i < Math.max(left.length, right.length); i++) {
-    const diff = (left[i] ?? 0) - (right[i] ?? 0);
-    if (diff !== 0) {
-      return diff;
-    }
-  }
-  return 0;
-}
 
 async function saveIconsArrayAsync(
   projectRoot: string,
@@ -329,7 +309,7 @@ export const withOneSignalAndroid: ConfigPlugin<OneSignalPluginProps> = (config,
   config = withSmallIcons(config, props);
   config = withLargeIcons(config, props);
   config = withSmallIconAccentColor(config, props);
-  config = withLocationModuleGradleProperty(config, props);
+  config = withModuleGradleProperties(config, props);
   config = withFirebaseInstallationIdManifest(config, props);
   config = withSoundFiles(config, props);
   return config;
