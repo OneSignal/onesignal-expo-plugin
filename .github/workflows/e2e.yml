@@ -97,7 +97,7 @@ jobs:
           onesignal-app-id: ${{ vars.APPIUM_ONESIGNAL_APP_ID }}
           onesignal-api-key: ${{ secrets.APPIUM_ONESIGNAL_API_KEY }}
           prebuild-platform: ios
-          install-pods: 'true'
+          install-ios-dependencies: 'true'
 
       - name: Stage ExportOptions.plist for archive
         working-directory: examples/demo
@@ -156,15 +156,16 @@ jobs:
           pbx.write_text(new_text)
           PY
 
-      # DerivedData is mostly invalidated by Xcode/Pods/source changes, but a
+      # Kept out of ios/build, which holds the Swift package setup prebuild generates.
+      # DerivedData is mostly invalidated by Xcode/source changes, but a
       # warm partial cache lets Xcode skip a huge chunk of incremental work.
       # The restore-keys fallback is what makes this useful — the exact key
       # rarely matches across runs, so we deliberately rely on the prefix.
       - name: Cache Xcode DerivedData
         uses: actions/cache@v5
         with:
-          path: examples/demo/ios/build
-          key: deriveddata-${{ runner.os }}-${{ hashFiles('examples/demo/package.json', 'examples/demo/app.config.ts', 'examples/demo/ios/Podfile') }}
+          path: examples/demo/ios/DerivedData
+          key: deriveddata-${{ runner.os }}-${{ hashFiles('examples/demo/package.json', 'examples/demo/app.config.ts') }}
           restore-keys: |
             deriveddata-${{ runner.os }}-
 
@@ -180,29 +181,29 @@ jobs:
       - name: Build signed IPA
         working-directory: examples/demo/ios
         run: |
+          # No -sdk: it would also build Expo's Swift macro host tools for iOS.
           xcodebuild archive \
-            -workspace OneSignalDemo.xcworkspace \
+            -project OneSignalDemo.xcodeproj \
             -scheme OneSignalDemo \
             -configuration Release \
-            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath build/OneSignalDemo.xcarchive \
-            -derivedDataPath build \
+            -archivePath DerivedData/OneSignalDemo.xcarchive \
+            -derivedDataPath DerivedData \
             -quiet \
             -hideShellScriptEnvironment \
             CODE_SIGN_STYLE=Manual \
             COMPILER_INDEX_STORE_ENABLE=NO \
             DEBUG_INFORMATION_FORMAT=dwarf
           xcodebuild -exportArchive \
-            -archivePath build/OneSignalDemo.xcarchive \
+            -archivePath DerivedData/OneSignalDemo.xcarchive \
             -exportOptionsPlist ExportOptions.plist \
-            -exportPath build/ipa \
+            -exportPath DerivedData/ipa \
             -quiet
 
       - name: Verify aps-environment in IPA
         working-directory: examples/demo/ios
         run: |
-          IPA=$(ls build/ipa/*.ipa | head -n1)
+          IPA=$(ls DerivedData/ipa/*.ipa | head -n1)
           unzip -oq "$IPA" -d /tmp/ipa
           APP=$(ls -d /tmp/ipa/Payload/*.app | head -n1)
           codesign -d --entitlements - "$APP" 2>&1 | tee /tmp/entitlements.txt
@@ -215,7 +216,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: demo-ipa
-          path: examples/demo/ios/build/ipa/OneSignalDemo.ipa
+          path: examples/demo/ios/DerivedData/ipa/OneSignalDemo.ipa
           retention-days: 1
           compression-level: 0
 

@@ -1,0 +1,13 @@
+diff --git a/ios/ExpoRouter.podspec b/ios/ExpoRouter.podspec
+index 139f52199921a44cbfdc1360c32bae3879fc0113..42bc811c41c068b6efe772d710e70569f81062dc 100644
+--- a/ios/ExpoRouter.podspec
++++ b/ios/ExpoRouter.podspec
+@@ -27,7 +27,7 @@ Pod::Spec.new do |s|
+ 
+   s.dependency 'ExpoModulesCore'
+ 
+-  add_dependency(s, "RNScreens")
++  s.dependency "RNScreens"
+ 
+   # Swift/Objective-C compatibility
+   s.pod_target_xcconfig = {
