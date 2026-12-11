@@ -11,8 +11,8 @@ inputs:
     description: 'Platform to run `expo prebuild` for: ios, android, or all'
     required: false
     default: 'all'
-  install-pods:
-    description: 'Whether to run pod install for iOS after prebuild'
+  install-ios-dependencies:
+    description: 'Whether prebuild installs iOS dependencies (Swift packages or pods, per app.config.ts)'
     required: false
     default: 'false'
 runs:
@@ -49,30 +49,9 @@ runs:
       working-directory: examples/demo
       env:
         PREBUILD_PLATFORM: ${{ inputs.prebuild-platform }}
+        INSTALL_IOS_DEPENDENCIES: ${{ inputs.install-ios-dependencies }}
       run: |
-        if [ "$PREBUILD_PLATFORM" = "all" ]; then
-          vpx expo prebuild --clean --no-install
-        else
-          vpx expo prebuild --platform "$PREBUILD_PLATFORM" --clean --no-install
-        fi
-
-    - name: Cache CocoaPods
-      if: inputs.install-pods == 'true'
-      uses: actions/cache@v5
-      with:
-        path: |
-          examples/demo/ios/Pods
-          ~/Library/Caches/CocoaPods
-          ~/.cocoapods/repos
-        # Hash Podfile (exists after `expo prebuild --no-install`) rather than
-        # Podfile.lock — the lockfile isn't generated until the Install Pods
-        # step below, so hashing it would always resolve to the empty string
-        # and degrade to the restore-key, defeating content-addressing.
-        key: pods-${{ runner.os }}-${{ hashFiles('examples/demo/ios/Podfile') }}
-        restore-keys: pods-${{ runner.os }}-
-
-    - name: Install Pods
-      if: inputs.install-pods == 'true'
-      shell: bash
-      working-directory: examples/demo/ios
-      run: pod install
+        args=(--clean)
+        [ "$PREBUILD_PLATFORM" = "all" ] || args+=(--platform "$PREBUILD_PLATFORM")
+        [ "$INSTALL_IOS_DEPENDENCIES" = "true" ] || args+=(--no-install)
+        vpx expo prebuild "${args[@]}"

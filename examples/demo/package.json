@@ -26,7 +26,7 @@
     "react": "19.3.0",
     "react-native": "0.89.0",
     "react-native-gesture-handler": "~3.5.0",
-    "react-native-onesignal": "5.5.16",
+    "react-native-onesignal": "5.7.0",
     "react-native-reanimated": "4.8.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
@@ -39,5 +39,10 @@
     "react-native-svg-transformer": "^1.5.3",
     "typescript": "~6.0.3"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "patchedDependencies": {
+    "@react-native-async-storage/async-storage@2.2.0": "patches/@react-native-async-storage%2Fasync-storage@2.2.0.patch",
+    "expo-router@59.0.0": "patches/expo-router@59.0.0.patch",
+    "expo@59.0.0": "patches/expo@59.0.0.patch"
+  }
 }
