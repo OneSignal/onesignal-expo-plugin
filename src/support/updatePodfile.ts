@@ -9,21 +9,15 @@ import {
 } from './iosConstants';
 import { OneSignalLog } from './OneSignalLog';
 
-const envFlagPattern = (envName: string) =>
-  `ENV\\[['"]${envName}['"]\\]\\s*=\\s*['"](?:true|false)['"]`;
+const MODULE_ENV_FLAGS = {
+  disableLocation: 'ONESIGNAL_DISABLE_LOCATION',
+  disableInAppMessages: 'ONESIGNAL_DISABLE_IN_APP_MESSAGES',
+} as const satisfies Record<keyof OneSignalModuleExclusions, string>;
 
-const ONESIGNAL_DISABLE_LOCATION_REGEX = new RegExp(
-  `^(?:${envFlagPattern('ONESIGNAL_DISABLE_LOCATION')}|\\$OneSignalDisableLocation\\s*=\\s*(?:true|false))\\s*$`,
-  'm',
-);
-const ONESIGNAL_DISABLE_LOCATION_ENV_REGEX = new RegExp(
-  `^${envFlagPattern('ONESIGNAL_DISABLE_LOCATION')}\\s*$`,
-  'm',
-);
-const ONESIGNAL_DISABLE_IN_APP_MESSAGES_REGEX = new RegExp(
-  `^${envFlagPattern('ONESIGNAL_DISABLE_IN_APP_MESSAGES')}\\s*$`,
-  'm',
-);
+const MODULE_PROPS = Object.keys(MODULE_ENV_FLAGS) as (keyof OneSignalModuleExclusions)[];
+
+const envFlagRegex = (envName: string) =>
+  new RegExp(`^ENV\\[['"]${envName}['"]\\]\\s*=\\s*['"](true|false)['"]\\s*$`, 'm');
 
 const ONESIGNAL_POD_LINE_REGEX = /^[ \t]*pod ['"]OneSignalXCFramework(?:\/[^'"]*)?['"].*\n?/gm;
 
@@ -76,17 +70,16 @@ export function syncTargetOneSignalPods(
   });
 }
 
-/** Reads the module exclusions an earlier prebuild left in the Podfile env lines. */
+/** Reads the module flags from the Podfile ENV lines. A missing line leaves that flag unset. */
 function envExclusions(podfile: string): OneSignalModuleExclusions {
-  const flag = (regex: RegExp) => {
-    const match = podfile.match(regex)?.[0];
-    return match ? /true/.test(match) : undefined;
-  };
-  return {
-    // react-native-onesignal reads only the ENV line, not the legacy global.
-    disableLocation: flag(ONESIGNAL_DISABLE_LOCATION_ENV_REGEX),
-    disableInAppMessages: flag(ONESIGNAL_DISABLE_IN_APP_MESSAGES_REGEX),
-  };
+  const exclusions: OneSignalModuleExclusions = {};
+  for (const prop of MODULE_PROPS) {
+    const value = podfile.match(envFlagRegex(MODULE_ENV_FLAGS[prop]))?.[1];
+    if (value != null) {
+      exclusions[prop] = value === 'true';
+    }
+  }
+  return exclusions;
 }
 
 /**
@@ -124,38 +117,27 @@ export function updatePodfile(iosPath: string, exclusions: OneSignalModuleExclus
   return upsertExtensionPodTarget(iosPath, NSE_TARGET_NAME, nsePodfileSnippet, exclusions);
 }
 
-async function setPodfileEnvFlag(
+/**
+ * Writes an ENV line for each set flag, which react-native-onesignal's podspec reads.
+ * An unset flag keeps the line from the last prebuild.
+ */
+export async function updatePodfileModuleFlags(
   iosPath: string,
-  envName: string,
-  existingRegex: RegExp,
-  enabled: boolean,
+  exclusions: OneSignalModuleExclusions,
 ) {
   const podfilePath = `${iosPath}/Podfile`;
-  const podfile = await FileManager.readFile(podfilePath);
-  const nextValue = `ENV['${envName}'] = '${enabled ? 'true' : 'false'}'`;
+  let podfile = await FileManager.readFile(podfilePath);
 
-  if (existingRegex.test(podfile)) {
-    await fs.writeFile(podfilePath, podfile.replace(existingRegex, nextValue));
-    return;
+  for (const prop of MODULE_PROPS) {
+    const value = exclusions[prop];
+    if (value == null) {
+      continue;
+    }
+    const envName = MODULE_ENV_FLAGS[prop];
+    const line = `ENV['${envName}'] = '${value}'`;
+    const regex = envFlagRegex(envName);
+    podfile = regex.test(podfile) ? podfile.replace(regex, line) : `${line}\n${podfile}`;
   }
 
-  await fs.writeFile(podfilePath, `${nextValue}\n${podfile}`);
-}
-
-export function updatePodfileLocationModule(iosPath: string, disableLocation: boolean) {
-  return setPodfileEnvFlag(
-    iosPath,
-    'ONESIGNAL_DISABLE_LOCATION',
-    ONESIGNAL_DISABLE_LOCATION_REGEX,
-    disableLocation,
-  );
-}
-
-export function updatePodfileInAppMessagesModule(iosPath: string, disableInAppMessages: boolean) {
-  return setPodfileEnvFlag(
-    iosPath,
-    'ONESIGNAL_DISABLE_IN_APP_MESSAGES',
-    ONESIGNAL_DISABLE_IN_APP_MESSAGES_REGEX,
-    disableInAppMessages,
-  );
+  await fs.writeFile(podfilePath, podfile);
 }
