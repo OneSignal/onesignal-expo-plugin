@@ -5,6 +5,9 @@ import { resolve } from 'path';
 /** First react-native-onesignal release that reads ONESIGNAL_DISABLE_IN_APP_MESSAGES. */
 export const MIN_IN_APP_MESSAGES_EXCLUSION_VERSION = '5.7.0';
 
+/** First react-native-onesignal release that ships a Package.swift. */
+export const MIN_SWIFT_PACKAGE_VERSION = '5.6.0';
+
 export function getInstalledReactNativeOneSignalVersion(projectRoot: string): string | undefined {
   try {
     const projectRequire = createRequire(resolve(projectRoot, 'package.json'));
