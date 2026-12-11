@@ -4,12 +4,7 @@ import path from 'path';
 
 import { afterEach, describe, expect, test } from 'vite-plus/test';
 
-import {
-  syncTargetOneSignalPods,
-  updatePodfile,
-  updatePodfileInAppMessagesModule,
-  updatePodfileLocationModule,
-} from './updatePodfile';
+import { syncTargetOneSignalPods, updatePodfile, updatePodfileModuleFlags } from './updatePodfile';
 
 const tempDirs: string[] = [];
 
@@ -24,72 +19,45 @@ async function readPodfile(iosPath: string): Promise<string> {
   return readFile(path.join(iosPath, 'Podfile'), 'utf8');
 }
 
-describe('updatePodfileLocationModule', () => {
+describe('updatePodfileModuleFlags', () => {
   afterEach(async () => {
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
 
-  test('adds the disable location flag to the top of the Podfile', async () => {
+  test('adds both flags to the top of the Podfile', async () => {
     const iosPath = await createIosProject("platform :ios, '15.1'\n");
 
-    await updatePodfileLocationModule(iosPath, true);
-
-    await expect(readPodfile(iosPath)).resolves.toBe(
-      "ENV['ONESIGNAL_DISABLE_LOCATION'] = 'true'\nplatform :ios, '15.1'\n",
-    );
-  });
-
-  test('updates an existing disable location flag', async () => {
-    const iosPath = await createIosProject(
-      "ENV['ONESIGNAL_DISABLE_LOCATION'] = 'true'\nplatform :ios, '15.1'\n",
-    );
-
-    await updatePodfileLocationModule(iosPath, false);
-
-    await expect(readPodfile(iosPath)).resolves.toBe(
-      "ENV['ONESIGNAL_DISABLE_LOCATION'] = 'false'\nplatform :ios, '15.1'\n",
-    );
-  });
-
-  test('migrates the legacy disable location Podfile global', async () => {
-    const iosPath = await createIosProject(
-      "$OneSignalDisableLocation = true\nplatform :ios, '15.1'\n",
-    );
-
-    await updatePodfileLocationModule(iosPath, true);
-
-    await expect(readPodfile(iosPath)).resolves.toBe(
-      "ENV['ONESIGNAL_DISABLE_LOCATION'] = 'true'\nplatform :ios, '15.1'\n",
-    );
-  });
-});
-
-describe('updatePodfileInAppMessagesModule', () => {
-  afterEach(async () => {
-    await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
-  });
-
-  test('adds the disable in-app messages flag to the top of the Podfile', async () => {
-    const iosPath = await createIosProject(
-      "ENV['ONESIGNAL_DISABLE_LOCATION'] = 'true'\nplatform :ios, '15.1'\n",
-    );
-
-    await updatePodfileInAppMessagesModule(iosPath, true);
+    await updatePodfileModuleFlags(iosPath, { disableLocation: true, disableInAppMessages: true });
 
     await expect(readPodfile(iosPath)).resolves.toBe(
       "ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'true'\nENV['ONESIGNAL_DISABLE_LOCATION'] = 'true'\nplatform :ios, '15.1'\n",
     );
   });
 
-  test('updates an existing disable in-app messages flag', async () => {
+  test('updates existing flags in place', async () => {
     const iosPath = await createIosProject(
-      "ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'true'\nplatform :ios, '15.1'\n",
+      "ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'true'\nENV['ONESIGNAL_DISABLE_LOCATION'] = \"true\"\nplatform :ios, '15.1'\n",
     );
 
-    await updatePodfileInAppMessagesModule(iosPath, false);
+    await updatePodfileModuleFlags(iosPath, {
+      disableLocation: false,
+      disableInAppMessages: false,
+    });
 
     await expect(readPodfile(iosPath)).resolves.toBe(
-      "ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'false'\nplatform :ios, '15.1'\n",
+      "ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'false'\nENV['ONESIGNAL_DISABLE_LOCATION'] = 'false'\nplatform :ios, '15.1'\n",
+    );
+  });
+
+  test('leaves an unset flag at its last value', async () => {
+    const iosPath = await createIosProject(
+      "ENV['ONESIGNAL_DISABLE_LOCATION'] = 'true'\nplatform :ios, '15.1'\n",
+    );
+
+    await updatePodfileModuleFlags(iosPath, { disableInAppMessages: true });
+
+    await expect(readPodfile(iosPath)).resolves.toBe(
+      "ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'true'\nENV['ONESIGNAL_DISABLE_LOCATION'] = 'true'\nplatform :ios, '15.1'\n",
     );
   });
 });

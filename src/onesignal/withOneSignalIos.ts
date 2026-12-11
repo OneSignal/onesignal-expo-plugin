@@ -33,11 +33,7 @@ import {
   assertMinReactNativeOneSignalVersion,
   MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
 } from '../support/reactNativeOneSignalVersion';
-import {
-  updatePodfile,
-  updatePodfileInAppMessagesModule,
-  updatePodfileLocationModule,
-} from '../support/updatePodfile';
+import { updatePodfile, updatePodfileModuleFlags } from '../support/updatePodfile';
 import { OneSignalPluginProps } from '../types';
 import { withOneSignalLiveActivity } from './withOneSignalLiveActivity';
 
@@ -143,9 +139,8 @@ const withOneSignalPodfile: ConfigPlugin<OneSignalPluginProps> = (config, props)
   ]);
 };
 
-const withLocationModulePodfile: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
-  const disableLocation = props.disableLocation;
-  if (disableLocation == null) {
+const withModulePodfileFlags: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  if (props.disableLocation == null && props.disableInAppMessages == null) {
     return config;
   }
 
@@ -153,23 +148,10 @@ const withLocationModulePodfile: ConfigPlugin<OneSignalPluginProps> = (config, p
     'ios',
     async (config) => {
       const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
-      await updatePodfileLocationModule(iosRoot, disableLocation);
-      return config;
-    },
-  ]);
-};
-
-const withInAppMessagesModulePodfile: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
-  const disableInAppMessages = props.disableInAppMessages;
-  if (disableInAppMessages == null) {
-    return config;
-  }
-
-  return withDangerousMod(config, [
-    'ios',
-    async (config) => {
-      const iosRoot = path.join(config.modRequest.projectRoot, 'ios');
-      await updatePodfileInAppMessagesModule(iosRoot, disableInAppMessages);
+      await updatePodfileModuleFlags(iosRoot, {
+        disableLocation: props.disableLocation,
+        disableInAppMessages: props.disableInAppMessages,
+      });
       return config;
     },
   ]);
@@ -380,8 +362,7 @@ const withSoundFiles: ConfigPlugin<OneSignalPluginProps> = (config, onesignalPro
 export const withOneSignalIos: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
   config = withAppEnvironment(config, props);
   config = withRemoteNotificationsPermissions(config, props);
-  config = withLocationModulePodfile(config, props);
-  config = withInAppMessagesModulePodfile(config, props);
+  config = withModulePodfileFlags(config, props);
   if (!props.disableNSE) {
     config = withCustomAppGroupsKey(config, props);
     config = withAppGroupPermissions(config, props);
