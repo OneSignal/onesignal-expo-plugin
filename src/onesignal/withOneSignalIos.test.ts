@@ -1,4 +1,5 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'fs/promises';
+import { createRequire } from 'module';
 import { tmpdir } from 'os';
 import path from 'path';
 
@@ -11,13 +12,17 @@ import type { OneSignalPluginProps } from '../types';
 type DangerousModAction = (config: Record<string, unknown>) => unknown;
 
 const iosDangerousMods = vi.hoisted((): DangerousModAction[] => []);
+const xcodeProjectMods = vi.hoisted((): DangerousModAction[] => []);
 
 vi.mock('expo/config-plugins', () => {
   const passthrough = (_config: unknown, _fn: unknown) => _config;
   return {
     withEntitlementsPlist: passthrough,
     withInfoPlist: passthrough,
-    withXcodeProject: passthrough,
+    withXcodeProject: (config: unknown, action: DangerousModAction) => {
+      xcodeProjectMods.push(action);
+      return config;
+    },
     withDangerousMod: (config: unknown, [platform, action]: [string, DangerousModAction]) => {
       if (platform === 'ios') {
         iosDangerousMods.push(action);
@@ -217,11 +222,15 @@ describe('withOneSignalIos Podfile mods', () => {
     readFile(path.join(projectRoot, 'ios', 'Podfile'), 'utf8');
 
   /** Runs the registered ios dangerous mods the way Expo does: last registered first. */
-  async function prebuild(projectRoot: string, props: OneSignalPluginProps) {
+  async function prebuild(
+    projectRoot: string,
+    props: OneSignalPluginProps,
+    overrides: Partial<ExpoConfig> = {},
+  ) {
     const { withOneSignalIos } = await import('./withOneSignalIos');
     iosDangerousMods.length = 0;
     const config = withOneSignalIos(
-      makeConfig({ ios: { bundleIdentifier: 'com.example.app' } }),
+      makeConfig({ ios: { bundleIdentifier: 'com.example.app' }, ...overrides }),
       props,
     );
     for (const action of [...iosDangerousMods].reverse()) {
@@ -248,5 +257,157 @@ describe('withOneSignalIos Podfile mods', () => {
     expect(excluded).toContain("ENV['ONESIGNAL_DISABLE_IN_APP_MESSAGES'] = 'true'");
     expect(excluded).not.toContain('OneSignalInAppMessages');
     await expect(readPodfile(projectRoot)).resolves.toBe(excluded);
+  });
+});
+
+describe('withOneSignalIos Swift Package Manager', () => {
+  const tempDirs: string[] = [];
+  const INITIAL_PODFILE = "platform :ios, '15.1'\n";
+  const spmConfig = {
+    ios: { bundleIdentifier: 'com.example.app' },
+    experiments: { swiftPackageManager: true },
+  } as Partial<ExpoConfig>;
+  let logSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    iosDangerousMods.length = 0;
+    xcodeProjectMods.length = 0;
+    logSpy = vi.spyOn(OneSignalLog, 'log').mockImplementation(() => {});
+  });
+
+  afterEach(async () => {
+    logSpy.mockRestore();
+    await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
+  });
+
+  async function createProject(reactNativeOneSignalVersion: string): Promise<string> {
+    const projectRoot = await mkdtemp(path.join(tmpdir(), 'onesignal-ios-spm-'));
+    tempDirs.push(projectRoot);
+    const packageDir = path.join(projectRoot, 'node_modules', 'react-native-onesignal');
+    await mkdir(packageDir, { recursive: true });
+    await mkdir(path.join(projectRoot, 'ios'));
+    await writeFile(path.join(projectRoot, 'package.json'), '{}');
+    await writeFile(
+      path.join(packageDir, 'package.json'),
+      JSON.stringify({ name: 'react-native-onesignal', version: reactNativeOneSignalVersion }),
+    );
+    await writeFile(path.join(projectRoot, 'ios', 'Podfile'), INITIAL_PODFILE);
+    return projectRoot;
+  }
+
+  async function prebuild(projectRoot: string, props: OneSignalPluginProps) {
+    const { withOneSignalIos } = await import('./withOneSignalIos');
+    const config = withOneSignalIos(makeConfig(spmConfig), props);
+    for (const action of [...iosDangerousMods].reverse()) {
+      await action({ ...config, modRequest: { projectRoot } });
+    }
+    return config;
+  }
+
+  const FIXTURE = path.join(__dirname, '..', 'support', '__fixtures__', 'expo58.pbxproj');
+
+  function loadProject(file = FIXTURE) {
+    const xcode = createRequire(import.meta.url)('xcode');
+    const project = xcode.project(file);
+    project.parseSync();
+    return project;
+  }
+
+  /** Writes and parses the project again, the way the next prebuild reads it. */
+  async function reload(project: ReturnType<typeof loadProject>) {
+    const dir = await mkdtemp(path.join(tmpdir(), 'onesignal-pbxproj-'));
+    tempDirs.push(dir);
+    const file = path.join(dir, 'project.pbxproj');
+    await writeFile(file, project.writeSync());
+    return loadProject(file);
+  }
+
+  function linkedProducts(project: ReturnType<typeof loadProject>, targetName: string) {
+    const objects = project.hash.project.objects;
+    const target = Object.values<Record<string, any>>(objects.PBXNativeTarget).find(
+      (t) => typeof t === 'object' && String(t.name).replace(/"/g, '') === targetName,
+    );
+    if (!target) {
+      throw new Error(`${targetName} is not in the project`);
+    }
+    return (target.packageProductDependencies ?? []).map(
+      ({ value }: { value: string }) => objects.XCSwiftPackageProductDependency[value].productName,
+    );
+  }
+
+  test('leaves the Podfile alone', async () => {
+    const projectRoot = await createProject('5.7.0');
+
+    await prebuild(projectRoot, {
+      ...defaultProps,
+      disableLocation: true,
+      disableInAppMessages: true,
+      liveActivities: {},
+    });
+
+    await expect(readFile(path.join(projectRoot, 'ios', 'Podfile'), 'utf8')).resolves.toBe(
+      INITIAL_PODFILE,
+    );
+  });
+
+  test('tells the user which env vars to set for disabled modules', async () => {
+    const projectRoot = await createProject('5.7.0');
+
+    await prebuild(projectRoot, {
+      ...defaultProps,
+      disableLocation: true,
+      disableInAppMessages: true,
+    });
+
+    const messages = logSpy.mock.calls.map((call: unknown[]) => String(call[0])).join('\n');
+    expect(messages).toContain('ONESIGNAL_DISABLE_LOCATION=true');
+    expect(messages).toContain('ONESIGNAL_DISABLE_IN_APP_MESSAGES=true');
+  });
+
+  test('requires a react-native-onesignal version with a Package.swift', async () => {
+    const projectRoot = await createProject('5.5.16');
+
+    await expect(prebuild(projectRoot, defaultProps)).rejects.toThrow(
+      'requires react-native-onesignal 5.6.0',
+    );
+  });
+
+  test('links the OneSignal Swift package to the extension targets', async () => {
+    const { withOneSignalIos } = await import('./withOneSignalIos');
+    const config = withOneSignalIos(makeConfig(spmConfig), {
+      ...defaultProps,
+      liveActivities: {},
+    });
+    let project = loadProject();
+
+    for (const action of xcodeProjectMods) {
+      await action({ ...config, modResults: project });
+    }
+    // A second prebuild finds the targets already there and must not link twice.
+    project = await reload(project);
+    for (const action of xcodeProjectMods) {
+      await action({ ...config, modResults: project });
+    }
+
+    expect(linkedProducts(project, 'OneSignalNotificationServiceExtension')).toEqual([
+      'OneSignalExtension',
+    ]);
+    expect(linkedProducts(project, 'OneSignalWidget')).toEqual(['OneSignalFramework']);
+  });
+
+  test('does not link the Swift package under CocoaPods', async () => {
+    const { withOneSignalIos } = await import('./withOneSignalIos');
+    const config = withOneSignalIos(
+      makeConfig({ ios: { bundleIdentifier: 'com.example.app' } }),
+      defaultProps,
+    );
+    const project = loadProject();
+
+    for (const action of xcodeProjectMods) {
+      await action({ ...config, modResults: project });
+    }
+
+    expect(linkedProducts(project, 'OneSignalNotificationServiceExtension')).toEqual([]);
+    expect(project.hash.project.objects.XCRemoteSwiftPackageReference).toBeUndefined();
   });
 });

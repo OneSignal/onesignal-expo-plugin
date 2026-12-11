@@ -32,7 +32,9 @@ import { OneSignalLog } from '../support/OneSignalLog';
 import {
   assertMinReactNativeOneSignalVersion,
   MIN_IN_APP_MESSAGES_EXCLUSION_VERSION,
+  MIN_SWIFT_PACKAGE_VERSION,
 } from '../support/reactNativeOneSignalVersion';
+import { addOneSignalPackageProduct, isSwiftPackageManagerEnabled } from '../support/swiftPackage';
 import { updatePodfile, updatePodfileModuleFlags } from '../support/updatePodfile';
 import { OneSignalPluginProps } from '../types';
 import { withOneSignalLiveActivity } from './withOneSignalLiveActivity';
@@ -177,6 +179,44 @@ const withInAppMessagesVersionCheck: ConfigPlugin<OneSignalPluginProps> = (confi
   ]);
 };
 
+const withSwiftPackageVersionCheck: ConfigPlugin<OneSignalPluginProps> = (config) => {
+  return withDangerousMod(config, [
+    'ios',
+    (config) => {
+      assertMinReactNativeOneSignalVersion(
+        config.modRequest.projectRoot,
+        MIN_SWIFT_PACKAGE_VERSION,
+        'experiments.swiftPackageManager',
+      );
+      return config;
+    },
+  ]);
+};
+
+/**
+ * Under Swift Package Manager, react-native-onesignal reads the module flags when packages
+ * are resolved, which happens after prebuild, so the plugin can't set them.
+ */
+const withSwiftPackageModuleNotice: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  const envNames = [
+    props.disableLocation === true && 'ONESIGNAL_DISABLE_LOCATION',
+    props.disableInAppMessages === true && 'ONESIGNAL_DISABLE_IN_APP_MESSAGES',
+  ].filter((name): name is string => !!name);
+  if (envNames.length === 0) {
+    return config;
+  }
+
+  return withDangerousMod(config, [
+    'ios',
+    (config) => {
+      OneSignalLog.log(
+        `Swift Package Manager: set ${envNames.map((name) => `${name}=true`).join(' and ')} in the environment that resolves Swift packages and builds the app (for EAS Build, in eas.json "env").`,
+      );
+      return config;
+    },
+  ]);
+};
+
 const withOneSignalNSE: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
   return withDangerousMod(config, [
     'ios',
@@ -252,8 +292,13 @@ const withOneSignalXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config, p
       ...(nseConfig.headerFile ? [nseConfig.headerFile] : []),
     ];
 
-    if (xcodeProject.pbxTargetByName(NSE_TARGET_NAME)) {
+    const swiftPackages = isSwiftPackageManagerEnabled(newConfig);
+    const existingTargetUuid = xcodeProject.findTargetKey(NSE_TARGET_NAME);
+    if (existingTargetUuid) {
       OneSignalLog.log(`${NSE_TARGET_NAME} already exists in project. Skipping...`);
+      if (swiftPackages) {
+        addOneSignalPackageProduct(xcodeProject, existingTargetUuid, 'OneSignalExtension');
+      }
       return newConfig;
     }
 
@@ -298,6 +343,9 @@ const withOneSignalXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config, p
     xcodeProject.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', nseTarget.uuid);
 
     xcodeProject.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', nseTarget.uuid);
+    if (swiftPackages) {
+      addOneSignalPackageProduct(xcodeProject, nseTarget.uuid, 'OneSignalExtension');
+    }
 
     // Edit the Deployment info of the new Target, only IphoneOS and Targeted Device Family
     // However, can be more
@@ -360,13 +408,18 @@ const withSoundFiles: ConfigPlugin<OneSignalPluginProps> = (config, onesignalPro
 };
 
 export const withOneSignalIos: ConfigPlugin<OneSignalPluginProps> = (config, props) => {
+  const swiftPackages = isSwiftPackageManagerEnabled(config);
   config = withAppEnvironment(config, props);
   config = withRemoteNotificationsPermissions(config, props);
-  config = withModulePodfileFlags(config, props);
+  config = swiftPackages
+    ? withSwiftPackageModuleNotice(config, props)
+    : withModulePodfileFlags(config, props);
   if (!props.disableNSE) {
     config = withCustomAppGroupsKey(config, props);
     config = withAppGroupPermissions(config, props);
-    config = withOneSignalPodfile(config, props);
+    if (!swiftPackages) {
+      config = withOneSignalPodfile(config, props);
+    }
     config = withOneSignalNSE(config, props);
     config = withOneSignalXcodeProject(config, props);
   }
@@ -380,5 +433,8 @@ export const withOneSignalIos: ConfigPlugin<OneSignalPluginProps> = (config, pro
     config = withEasManagedCredentials(config, props);
   }
   config = withInAppMessagesVersionCheck(config, props);
+  if (swiftPackages) {
+    config = withSwiftPackageVersionCheck(config, props);
+  }
   return config;
 };

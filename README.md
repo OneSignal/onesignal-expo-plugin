@@ -20,6 +20,32 @@ This plugin is an [Expo Config Plugin](https://docs.expo.dev/guides/config-plugi
 
 This plugin supports `react-native-onesignal` 5.x. Version 6.0.0 and newer drop CocoaPods, but Expo still uses CocoaPods by default (SPM is in preview as of Expo SDK 58) and this plugin still adds its notification and Live Activity targets to the Podfile. Keep `react-native-onesignal` on 5.x until a plugin release adds 6.x support.
 
+### iOS: Swift Package Manager (preview)
+
+CocoaPods trunk is read-only, so CocoaPods builds stay on OneSignal iOS SDK `5.8.1`. To get newer iOS SDK versions, opt in to Expo's Swift Package Manager preview (Expo SDK 58, React Native 0.88 or later, `react-native-onesignal` 5.6.0 or later):
+
+```json
+{
+  "expo": {
+    "experiments": { "swiftPackageManager": true }
+  }
+}
+```
+
+Then run `npx expo prebuild --clean`. With the experiment on, the plugin links the `OneSignal-XCFramework` Swift package to the notification service extension and Live Activity widget instead of adding Podfile targets. Without it, nothing changes. Expo marks this experiment as a preview.
+
+`disableLocation` and `disableInAppMessages` work differently under Swift Package Manager: `react-native-onesignal` reads `ONESIGNAL_DISABLE_LOCATION` and `ONESIGNAL_DISABLE_IN_APP_MESSAGES` when Swift packages are resolved, after prebuild. Set them to `true` in the environment that resolves packages and builds the app. For EAS Build, add them to the build profile's `env` in `eas.json`:
+
+```json
+{
+  "build": {
+    "production": {
+      "env": { "ONESIGNAL_DISABLE_LOCATION": "true" }
+    }
+  }
+}
+```
+
 ---
 
 ## Install
@@ -90,7 +116,8 @@ You can pass props to the plugin config object to configure:
 
 When `disableLocation` is enabled, the plugin configures native dependency
 resolution so `react-native-onesignal` excludes the location module. On iOS, it
-writes the Podfile environment setting used during CocoaPods resolution. On
+writes the Podfile environment setting used during CocoaPods resolution (see
+[Swift Package Manager](#ios-swift-package-manager-preview) for SPM builds). On
 Android, it writes `onesignal.disableLocation=true` to the generated Gradle
 properties.
 
