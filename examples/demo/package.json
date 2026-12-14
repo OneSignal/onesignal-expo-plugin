@@ -10,7 +10,7 @@
     "start": "expo start",
     "android": "expo run:android --device",
     "ios": "expo run:ios --device",
-    "open:ios": "open ios/OneSignalDemo.xcworkspace"
+    "open:ios": "open ios/OneSignalDemo.xcodeproj"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.3",
