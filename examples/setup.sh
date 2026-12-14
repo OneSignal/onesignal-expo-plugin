@@ -23,11 +23,19 @@ else
   echo "Plugin package changed; refreshed onesignal-expo-plugin.tgz."
 fi
 
-tarball_hash=$(shasum "$TARBALL" | awk '{print $1}')
+# Covers the demo's own dependencies too, so a pulled package.json or bun.lock
+# change still reinstalls when the plugin tarball is unchanged.
+install_hash() {
+  local file
+  for file in "$TARBALL" "$DEMO_DIR/package.json" "$DEMO_DIR/bun.lock"; do
+    if [ -f "$file" ]; then shasum < "$file"; fi
+  done | shasum | awk '{print $1}'
+}
+
 if [ "${FORCE_SETUP:-0}" != "1" ] \
    && [ -d "$INSTALLED_DIR" ] \
    && [ -f "$INSTALL_STAMP" ] \
-   && [ "$(cat "$INSTALL_STAMP")" = "$tarball_hash" ]; then
+   && [ "$(cat "$INSTALL_STAMP")" = "$(install_hash)" ]; then
   echo "Demo already has this plugin package; skipping reinstall."
   exit 0
 fi
@@ -50,4 +58,4 @@ vp remove onesignal-expo-plugin 2>/dev/null || true
 vp add file:../../onesignal-expo-plugin.tgz
 
 # Record the installed archive only after a successful install.
-echo "$tarball_hash" > "$INSTALL_STAMP"
+install_hash > "$INSTALL_STAMP"
