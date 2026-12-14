@@ -31,6 +31,7 @@ import {
 import { OneSignalLog } from '../support/OneSignalLog';
 import { addOneSignalPackageProduct, isSwiftPackageManagerEnabled } from '../support/swiftPackage';
 import { upsertExtensionPodTarget } from '../support/updatePodfile';
+import { findNativeTargetKey } from '../support/xcodeTargets';
 import { OneSignalPluginProps } from '../types';
 
 /** Resolve the widget extension target name, defaulting when unset. */
@@ -145,7 +146,7 @@ const withLiveActivityXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config
     const devTeam = resolveDevTeam(config as Parameters<typeof resolveDevTeam>[0], props);
 
     const swiftPackages = isSwiftPackageManagerEnabled(newConfig);
-    const existingTargetUuid = xcodeProject.findTargetKey(targetName);
+    const existingTargetUuid = findNativeTargetKey(xcodeProject, targetName);
     if (existingTargetUuid) {
       OneSignalLog.log(`${targetName} already exists in project. Skipping...`);
       if (swiftPackages) {

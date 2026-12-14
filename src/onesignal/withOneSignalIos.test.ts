@@ -314,12 +314,21 @@ describe('withOneSignalIos Swift Package Manager', () => {
   }
 
   /** Writes and parses the project again, the way the next prebuild reads it. */
-  async function reload(project: ReturnType<typeof loadProject>) {
+  async function reload(
+    project: ReturnType<typeof loadProject>,
+    edit: (text: string) => string = (text) => text,
+  ) {
     const dir = await mkdtemp(path.join(tmpdir(), 'onesignal-pbxproj-'));
     tempDirs.push(dir);
     const file = path.join(dir, 'project.pbxproj');
-    await writeFile(file, project.writeSync());
+    await writeFile(file, edit(project.writeSync()));
     return loadProject(file);
+  }
+
+  function targetNames(project: ReturnType<typeof loadProject>) {
+    return Object.entries<Record<string, any>>(project.hash.project.objects.PBXNativeTarget)
+      .filter(([key]) => !key.endsWith('_comment'))
+      .map(([, target]) => String(target.name).replace(/"/g, ''));
   }
 
   function linkedProducts(project: ReturnType<typeof loadProject>, targetName: string) {
@@ -389,10 +398,41 @@ describe('withOneSignalIos Swift Package Manager', () => {
       await action({ ...config, modResults: project });
     }
 
+    expect(targetNames(project)).toEqual([
+      'app',
+      'OneSignalNotificationServiceExtension',
+      'OneSignalWidget',
+    ]);
     expect(linkedProducts(project, 'OneSignalNotificationServiceExtension')).toEqual([
       'OneSignalExtension',
     ]);
     expect(linkedProducts(project, 'OneSignalWidget')).toEqual(['OneSignalFramework']);
+  });
+
+  test('finds targets Xcode saved with quoted names on the next prebuild', async () => {
+    const { withOneSignalIos } = await import('./withOneSignalIos');
+    const config = withOneSignalIos(makeConfig({ ios: { bundleIdentifier: 'com.example.app' } }), {
+      ...defaultProps,
+      liveActivities: { targetName: 'My-Widget' },
+    });
+    let project = loadProject();
+
+    for (const action of xcodeProjectMods) {
+      await action({ ...config, modResults: project });
+    }
+    // Xcode keeps `name = "My-Widget"` but writes the comments unquoted.
+    project = await reload(project, (text) =>
+      text.replace(/\/\* "My-Widget" \*\//g, '/* My-Widget */'),
+    );
+    for (const action of xcodeProjectMods) {
+      await action({ ...config, modResults: project });
+    }
+
+    expect(targetNames(project)).toEqual([
+      'app',
+      'OneSignalNotificationServiceExtension',
+      'My-Widget',
+    ]);
   });
 
   test('does not link the Swift package under CocoaPods', async () => {

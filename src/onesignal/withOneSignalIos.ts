@@ -36,6 +36,7 @@ import {
 } from '../support/reactNativeOneSignalVersion';
 import { addOneSignalPackageProduct, isSwiftPackageManagerEnabled } from '../support/swiftPackage';
 import { updatePodfile, updatePodfileModuleFlags } from '../support/updatePodfile';
+import { findNativeTargetKey } from '../support/xcodeTargets';
 import { OneSignalPluginProps } from '../types';
 import { withOneSignalLiveActivity } from './withOneSignalLiveActivity';
 
@@ -293,7 +294,7 @@ const withOneSignalXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config, p
     ];
 
     const swiftPackages = isSwiftPackageManagerEnabled(newConfig);
-    const existingTargetUuid = xcodeProject.findTargetKey(NSE_TARGET_NAME);
+    const existingTargetUuid = findNativeTargetKey(xcodeProject, NSE_TARGET_NAME);
     if (existingTargetUuid) {
       OneSignalLog.log(`${NSE_TARGET_NAME} already exists in project. Skipping...`);
       if (swiftPackages) {
