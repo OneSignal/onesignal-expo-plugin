@@ -313,6 +313,7 @@ The JWT UI always shows.
 - The JWT from Login is cached in `PreferencesService` for the signed user fetch, and so is the Update User JWT token when its external ID is the current user. A same-user login with no token keeps the cached JWT. It is cleared on logout, on a different-user login without a token, and when `userJwtInvalidated` fires for the current user.
 - `fetchUser` takes a lookup chosen by `selectLookup` (`src/hooks/userIdentity.ts`): with both a cached external ID and a cached JWT it is the signed `GET /users/by/external_id/{id}` with `Authorization: Bearer`; otherwise it looks up by `onesignal_id`. A failed fetch logs the lookup and status to the log view, never the bearer.
 - A same-user login and Update User JWT for the current user replace the aliases, tags, emails and SMS lists from the response. Other fetches merge into them.
+- Update User JWT skips its refetch while the user has no OneSignal ID, as after a login whose Create User was held on a 401. The user change listener fetches once native sends it.
 
 Register listeners using `addEventListener` / `removeEventListener`:
 
