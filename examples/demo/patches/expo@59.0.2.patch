@@ -1,0 +1,47 @@
+diff --git a/scripts/spm/plugin.js b/scripts/spm/plugin.js
+index 39f8648013617930b9286eee3a8ca7050ea0f986..f82b0d012aa6158ad2ecc0b2665cbdfae6dab416 100644
+--- a/scripts/spm/plugin.js
++++ b/scripts/spm/plugin.js
+@@ -899,17 +899,40 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
+   const linkedSpmPackages = selectSpmPackages(spmPackages, emitContext.podfileProperties).map(
+     ({ pkg }) => pkg
+   );
+-  return emitPureSwiftSourcePackage(
++  // Podspec dependencies on React Native autolinked libraries become local packages.
++  const libraryPackages = podspec.dependencies
++    .filter((dep) =>
++      fs.existsSync(path.join(emitContext.reactNativeLibsDir, dep, 'Package.swift'))
++    )
++    .map((dep) => ({
++      name: dep,
++      path: path.join(emitContext.reactNativeLibsDir, dep),
++      productName: dep,
++      iosDeploymentTarget: null,
++    }));
++  const emission = emitPureSwiftSourcePackage(
+     {
+       moduleRoot,
+       product: productName,
+       iosDeploymentTarget,
+       spmPackages: linkedSpmPackages,
+-      expoPackages: expoPackages ?? [],
++      expoPackages: [...(expoPackages ?? []), ...libraryPackages],
+       sources,
+     },
+     emitContext
+   );
++  if (emission.ok == null || libraryPackages.length === 0) return emission;
++  // Counts them as linked, so the coverage check does not report them as missing.
++  return {
++    ...emission,
++    ok: {
++      ...emission.ok,
++      spmProductNames: [
++        ...(emission.ok.spmProductNames ?? []),
++        ...libraryPackages.map((pkg) => pkg.productName),
++      ],
++    },
++  };
+ }
+ 
+ /**
