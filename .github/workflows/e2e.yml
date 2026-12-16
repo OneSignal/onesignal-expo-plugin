@@ -97,7 +97,7 @@ jobs:
           run-install: true
 
       - name: Build plugin and install into demo
-        run: vp install && vp run setup
+        run: vp run setup
 
       - name: Expo prebuild and pod install
         run: vpx expo prebuild --clean --platform ios
