@@ -13,6 +13,10 @@ type DangerousModAction = (config: Record<string, unknown>) => unknown;
 
 const iosDangerousMods = vi.hoisted((): DangerousModAction[] => []);
 const xcodeProjectMods = vi.hoisted((): DangerousModAction[] => []);
+// Stands in for IOSConfig.SwiftPackageManager, which Expo only exports from 59.
+const expoSwiftPM = vi.hoisted(() => ({
+  isSwiftPMEnabled: undefined as ((config: Partial<ExpoConfig>) => boolean) | undefined,
+}));
 
 vi.mock('expo/config-plugins', () => {
   const passthrough = (_config: unknown, _fn: unknown) => _config;
@@ -30,6 +34,9 @@ vi.mock('expo/config-plugins', () => {
       return config;
     },
     IOSConfig: {
+      get SwiftPackageManager() {
+        return expoSwiftPM.isSwiftPMEnabled && { isSwiftPMEnabled: expoSwiftPM.isSwiftPMEnabled };
+      },
       Paths: { getSourceRoot: () => '' },
       XcodeUtils: {
         addResourceFileToGroup: ({ project }: { project: unknown }) => project,
@@ -276,6 +283,7 @@ describe('withOneSignalIos Swift Package Manager', () => {
   });
 
   afterEach(async () => {
+    expoSwiftPM.isSwiftPMEnabled = undefined;
     logSpy.mockRestore();
     await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
   });
@@ -295,13 +303,21 @@ describe('withOneSignalIos Swift Package Manager', () => {
     return projectRoot;
   }
 
-  async function prebuild(projectRoot: string, props: OneSignalPluginProps) {
+  async function prebuild(
+    projectRoot: string,
+    props: OneSignalPluginProps,
+    appConfig: Partial<ExpoConfig> = spmConfig,
+  ) {
     const { withOneSignalIos } = await import('./withOneSignalIos');
-    const config = withOneSignalIos(makeConfig(spmConfig), props);
+    const config = withOneSignalIos(makeConfig(appConfig), props);
     for (const action of [...iosDangerousMods].reverse()) {
       await action({ ...config, modRequest: { projectRoot } });
     }
-    return config;
+    const project = loadProject();
+    for (const action of xcodeProjectMods) {
+      await action({ ...config, modResults: project });
+    }
+    return project;
   }
 
   const FIXTURE = path.join(__dirname, '..', 'support', '__fixtures__', 'expo58.pbxproj');
@@ -449,5 +465,50 @@ describe('withOneSignalIos Swift Package Manager', () => {
 
     expect(linkedProducts(project, 'OneSignalNotificationServiceExtension')).toEqual([]);
     expect(project.hash.project.objects.XCRemoteSwiftPackageReference).toBeUndefined();
+  });
+
+  describe('when Expo reports Swift Package Manager itself', () => {
+    beforeEach(() => {
+      // Expo 59.0.2 behavior: on unless ios.useCocoaPods is true, whatever the experiment says.
+      expoSwiftPM.isSwiftPMEnabled = (config) =>
+        (config.ios as { useCocoaPods?: boolean } | undefined)?.useCocoaPods !== true;
+    });
+
+    test('uses Swift Package Manager by default', async () => {
+      const projectRoot = await createProject('5.7.0');
+
+      const project = await prebuild(
+        projectRoot,
+        { ...defaultProps, liveActivities: {} },
+        { ios: { bundleIdentifier: 'com.example.app' } },
+      );
+
+      await expect(readFile(path.join(projectRoot, 'ios', 'Podfile'), 'utf8')).resolves.toBe(
+        INITIAL_PODFILE,
+      );
+      expect(linkedProducts(project, 'OneSignalNotificationServiceExtension')).toEqual([
+        'OneSignalExtension',
+      ]);
+      expect(linkedProducts(project, 'OneSignalWidget')).toEqual(['OneSignalFramework']);
+    });
+
+    test('stays on CocoaPods when ios.useCocoaPods is true', async () => {
+      const projectRoot = await createProject('5.7.0');
+
+      const project = await prebuild(
+        projectRoot,
+        { ...defaultProps, liveActivities: {} },
+        {
+          ios: { bundleIdentifier: 'com.example.app', useCocoaPods: true } as ExpoConfig['ios'],
+          experiments: { swiftPackageManager: true } as ExpoConfig['experiments'],
+        },
+      );
+
+      const podfile = await readFile(path.join(projectRoot, 'ios', 'Podfile'), 'utf8');
+      expect(podfile).toContain("target 'OneSignalNotificationServiceExtension'");
+      expect(podfile).toContain("target 'OneSignalWidget'");
+      expect(linkedProducts(project, 'OneSignalNotificationServiceExtension')).toEqual([]);
+      expect(project.hash.project.objects.XCRemoteSwiftPackageReference).toBeUndefined();
+    });
   });
 });

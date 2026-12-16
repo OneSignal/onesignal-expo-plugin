@@ -1,5 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
-import type { XcodeProject } from 'expo/config-plugins';
+import { IOSConfig, type XcodeProject } from 'expo/config-plugins';
 
 export const ONESIGNAL_XCFRAMEWORK_URL = 'https://github.com/OneSignal/OneSignal-XCFramework';
 // react-native-onesignal pins an exact version; this range only has to contain it.
@@ -11,8 +11,20 @@ const ONESIGNAL_XCFRAMEWORK_REQUIREMENT = {
 type PbxObject = Record<string, any>;
 type PbxSection = Record<string, PbxObject | string>;
 
-/** Expo prebuild switches the iOS project to Swift Package Manager when this experiment is on. */
-export function isSwiftPackageManagerEnabled(config: Pick<ExpoConfig, 'experiments'>): boolean {
+type SwiftPMConfig = Pick<ExpoConfig, 'experiments' | 'ios'>;
+
+/**
+ * Whether Expo prebuild sets up the iOS project with Swift Package Manager. Asks Expo when it
+ * can: from Expo 59.0.2, Swift Package Manager is the default unless `ios.useCocoaPods` is true.
+ * Older Expo versions only use it when the experiment is on.
+ */
+export function isSwiftPackageManagerEnabled(config: SwiftPMConfig): boolean {
+  const expoSwiftPM = (
+    IOSConfig as { SwiftPackageManager?: { isSwiftPMEnabled?(config: SwiftPMConfig): boolean } }
+  ).SwiftPackageManager;
+  if (typeof expoSwiftPM?.isSwiftPMEnabled === 'function') {
+    return expoSwiftPM.isSwiftPMEnabled(config);
+  }
   return (
     (config.experiments as { swiftPackageManager?: boolean } | undefined)?.swiftPackageManager ===
     true

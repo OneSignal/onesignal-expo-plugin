@@ -211,7 +211,7 @@ const withSwiftPackageModuleNotice: ConfigPlugin<OneSignalPluginProps> = (config
     'ios',
     (config) => {
       OneSignalLog.log(
-        `Swift Package Manager: set ${envNames.map((name) => `${name}=true`).join(' and ')} in the environment that resolves Swift packages and builds the app (for EAS Build, in eas.json "env").`,
+        `Warning: under Swift Package Manager, set ${envNames.map((name) => `${name}=true`).join(' and ')} in the environment that resolves Swift packages and builds the app (for EAS Build, in eas.json "env").`,
       );
       return config;
     },

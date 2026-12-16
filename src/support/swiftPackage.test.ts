@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 describe('isSwiftPackageManagerEnabled', () => {
-  test('reads experiments.swiftPackageManager', () => {
+  test('falls back to experiments.swiftPackageManager when Expo has no Swift Package Manager check', () => {
     expect(
       isSwiftPackageManagerEnabled({ experiments: { swiftPackageManager: true } as any }),
     ).toBe(true);

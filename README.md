@@ -18,11 +18,13 @@ This plugin is an [Expo Config Plugin](https://docs.expo.dev/guides/config-plugi
 
 ## Compatibility
 
-This plugin supports `react-native-onesignal` 5.x. Version 6.0.0 and newer drop CocoaPods, but Expo still uses CocoaPods by default (SPM is in preview as of Expo SDK 58) and this plugin still adds its notification and Live Activity targets to the Podfile unless you opt in to [Swift Package Manager](#ios-swift-package-manager-preview). Keep `react-native-onesignal` on 5.x until a plugin release adds 6.x support.
+This plugin supports `react-native-onesignal` 5.x. Version 6.0.0 and newer drop CocoaPods, and this plugin still adds its notification and Live Activity targets to the Podfile when the app builds with CocoaPods (see [Swift Package Manager](#ios-swift-package-manager)). Keep `react-native-onesignal` on 5.x until a plugin release adds 6.x support.
 
-### iOS: Swift Package Manager (preview)
+### iOS: Swift Package Manager
 
-CocoaPods trunk is read-only, so CocoaPods builds stay on OneSignal iOS SDK `5.8.1`. To get newer iOS SDK versions, opt in to Expo's Swift Package Manager preview (Expo SDK 58, React Native 0.88 or later, `react-native-onesignal` 5.6.0 or later). `react-native-onesignal` 5.6.0 still pins iOS SDK `5.8.1`; 5.7.0 pins `5.9.0` and is the first to read `ONESIGNAL_DISABLE_IN_APP_MESSAGES`:
+CocoaPods trunk is read-only, so CocoaPods builds stay on OneSignal iOS SDK `5.8.1`. To get newer iOS SDK versions, build with Swift Package Manager (React Native 0.88 or later, `react-native-onesignal` 5.6.0 or later). `react-native-onesignal` 5.6.0 still pins iOS SDK `5.8.1`; 5.7.0 pins `5.9.0` and is the first to read `ONESIGNAL_DISABLE_IN_APP_MESSAGES`:
+
+From Expo SDK 59.0.2, Swift Package Manager is the iOS default, and `"ios": { "useCocoaPods": true }` keeps an app on CocoaPods. On Expo SDK 58 and 59.0.0–59.0.1 it is a preview you opt in to:
 
 ```json
 {
@@ -32,7 +34,7 @@ CocoaPods trunk is read-only, so CocoaPods builds stay on OneSignal iOS SDK `5.8
 }
 ```
 
-Then run `npx expo prebuild --clean`. With the experiment on, the plugin links the `OneSignal-XCFramework` Swift package to the notification service extension and Live Activity widget instead of adding Podfile targets. Without it, nothing changes. Expo marks this experiment as a preview.
+The plugin follows whichever Expo picks. Under Swift Package Manager, it links the `OneSignal-XCFramework` Swift package to the notification service extension and Live Activity widget instead of adding Podfile targets. Run `npx expo prebuild --clean` whenever you switch between CocoaPods and Swift Package Manager, in either direction: an in-place prebuild keeps the targets from the previous setup.
 
 `disableLocation` and `disableInAppMessages` work differently under Swift Package Manager: `react-native-onesignal` reads `ONESIGNAL_DISABLE_LOCATION` and `ONESIGNAL_DISABLE_IN_APP_MESSAGES` when Swift packages are resolved, after prebuild. Set them to `true` in the environment that resolves packages and builds the app. For EAS Build, add them to the build profile's `env` in `eas.json`:
 
@@ -106,7 +108,7 @@ You can pass props to the plugin config object to configure:
 | `appGroupName`                 | optional       | Used to configure a custom iOS [App Group](https://documentation.onesignal.com/docs/ios-sdk-setup#step-3-create-an-app-group) name. If not provided, defaults to `"group.{ios.bundleIdentifier}.onesignal"`. e.g: `"group.com.example.myapp.onesignal2"`.                                                                                                                                      |
 | `nseBundleIdentifier`          | optional       | Used to configure a custom bundle identifier suffix for the iOS Notification Service Extension. The full bundle identifier will be `"{ios.bundleIdentifier}.{nseBundleIdentifier}"`. If not provided, defaults to `"OneSignalNotificationServiceExtension"`.                                                                                                                                   |
 | `disableNSE`                   | optional       | If `true`, the iOS Notification Service Extension (NSE) will not be added to the project. The NSE is required for badges, confirmed delivery, media attachments, and action buttons. Only disable this if you only need basic push notifications.                                                                                                                                              |
-| `disableLocation`              | optional       | If `true`, the native OneSignal location module will be excluded from iOS and Android builds. Use this if your app does not call `OneSignal.Location` and should not link native location APIs. Under Swift Package Manager, iOS also needs `ONESIGNAL_DISABLE_LOCATION=true` at build time; see [Swift Package Manager](#ios-swift-package-manager-preview).                                  |
+| `disableLocation`              | optional       | If `true`, the native OneSignal location module will be excluded from iOS and Android builds. Use this if your app does not call `OneSignal.Location` and should not link native location APIs. Under Swift Package Manager, iOS also needs `ONESIGNAL_DISABLE_LOCATION=true` at build time; see [Swift Package Manager](#ios-swift-package-manager).                                          |
 | `disableInAppMessages`         | optional       | If `true`, the native OneSignal in-app messages module will be excluded from iOS and Android builds, so its web view code is not shipped. Use this if your app does not use in-app messages. Under Swift Package Manager, iOS also needs `ONESIGNAL_DISABLE_IN_APP_MESSAGES=true` at build time. See [Disabling In-App Messages](#disabling-in-app-messages).                                  |
 | `enableFirebaseInstallationId` | optional       | Android only. If `true`, adds `firebase_messaging_installation_id_enabled=true` meta-data to the Android manifest so push registration uses the Firebase Installation ID (FID) path. If unset, the manifest is untouched (legacy FCM token path). If `false`, removes the entry from the app manifest if present. See [Firebase Installation ID (Android)](#firebase-installation-id-android). |
 | `sounds`                       | optional       | An array of local paths to custom notification sound files (`.wav` only, ≤30 seconds). Files are copied into the app bundle on iOS and `res/raw/` on Android. e.g: `["./assets/notification_sound.wav"]`. See https://documentation.onesignal.com/docs/customize-notification-sounds.                                                                                                          |
@@ -117,7 +119,7 @@ You can pass props to the plugin config object to configure:
 When `disableLocation` is enabled, the plugin configures native dependency
 resolution so `react-native-onesignal` excludes the location module. On iOS, it
 writes the Podfile environment setting used during CocoaPods resolution (see
-[Swift Package Manager](#ios-swift-package-manager-preview) for SPM builds). On
+[Swift Package Manager](#ios-swift-package-manager) for SPM builds). On
 Android, it writes `onesignal.disableLocation=true` to the generated Gradle
 properties.
 
@@ -129,7 +131,7 @@ messages module the same way as `disableLocation`. On iOS, it writes
 out of the extension targets, including targets added by an earlier prebuild.
 Under Swift Package Manager, it skips the Podfile and logs the environment
 variable to set instead (see
-[Swift Package Manager](#ios-swift-package-manager-preview)). On Android, it writes `onesignal.disableInAppMessages=true` to the generated Gradle
+[Swift Package Manager](#ios-swift-package-manager)). On Android, it writes `onesignal.disableInAppMessages=true` to the generated Gradle
 properties.
 
 Some App Store reviewers have rejected apps over `OneSignalWebView`, which comes
@@ -156,7 +158,7 @@ Leaving the prop unset keeps the legacy FCM token path and requires none of the 
 
 ### Live Activities
 
-Set `liveActivities` to an object to add the native iOS Widget Extension target and files required for OneSignal Live Activities. With CocoaPods the plugin also adds a Podfile target for it; under [Swift Package Manager](#ios-swift-package-manager-preview) it links the `OneSignalFramework` product of `OneSignal-XCFramework` instead.
+Set `liveActivities` to an object to add the native iOS Widget Extension target and files required for OneSignal Live Activities. With CocoaPods the plugin also adds a Podfile target for it; under [Swift Package Manager](#ios-swift-package-manager) it links the `OneSignalFramework` product of `OneSignal-XCFramework` instead.
 
 ```json
 {
