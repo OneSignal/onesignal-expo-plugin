@@ -81,7 +81,7 @@ Install the local Expo plugin from a packed tarball (Bun does not reliably handl
 Install the OneSignal runtime SDK from npm, pinned:
 
 ```json
-"react-native-onesignal": "5.5.16"
+"react-native-onesignal": "5.7.0"
 ```
 
 Configure `app.config.ts` with the plugin as the FIRST entry, using the full options shape that the demo ships. `googleServicesFile` is `'./google-services.json'` when that gitignored file exists in the demo root and `undefined` otherwise; it is set as `android.googleServicesFile`. `firebaseInstallationIdEnabled` is `process.env.FIREBASE_INSTALLATION_ID_ENABLED === 'true'` (off by default; E2E turns it on) and throws when on without `google-services.json`. The demo always forces `firebase-messaging` 25.1.3 in `android/build.gradle`:
@@ -158,7 +158,7 @@ dependencies:
 
 - expo: ~59.x
 - react-native: 0.89.x
-- react-native-onesignal: 5.5.16 (pinned, minimum for Android Firebase Installation ID support)
+- react-native-onesignal: 5.7.0 (pinned; first release with the Swift Package Manager in-app messages flag and iOS SDK 5.9.0)
 - onesignal-expo-plugin: file:../../onesignal-expo-plugin.tgz
 - @react-native-async-storage/async-storage: 2.2.0
 - react-native-svg: Expo-compatible version
@@ -359,7 +359,7 @@ Copy buttons use `expo-clipboard` (`src/services/Clipboard.ts`).
 
 ### Expo experiments / new architecture
 
-`app.config.ts` sets `experiments: { typedRoutes: true, reactCompiler: true }`. The New Architecture is always on (SDK 58 removed `newArchEnabled` from `ExpoConfig`).
+`app.config.ts` sets `experiments: { typedRoutes: true, reactCompiler: true, swiftPackageManager: true }`, so iOS builds with Swift Package Manager (Expo 59.0.0 still needs the flag; it is spread in from a constant because `ExpoConfig` does not type it). `patches/` holds the Bun patches that let expo, expo-router and async-storage build under Swift Package Manager. The New Architecture is always on (SDK 58 removed `newArchEnabled` from `ExpoConfig`).
 
 ---
 
@@ -474,7 +474,7 @@ In `app.config.ts`:
       'android.permission.ACCESS_FINE_LOCATION',
     ],
   },
-  experiments: { typedRoutes: true, reactCompiler: true },
+  experiments: { typedRoutes: true, reactCompiler: true, ...swiftPackageManagerExperiment },
 }
 ```
 

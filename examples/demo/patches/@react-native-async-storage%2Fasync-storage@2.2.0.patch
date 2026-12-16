@@ -1,9 +1,9 @@
 diff --git a/Package.swift b/Package.swift
 new file mode 100644
-index 0000000000000000000000000000000000000000..0ef2cd7b6f83265866f6e761e82d030257973aca
+index 0000000000000000000000000000000000000000..fa9494e50b58cafab998bc7fe4bd7c25723cf06e
 --- /dev/null
 +++ b/Package.swift
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,46 @@
 +// swift-tools-version: 6.0
 +// AUTO-SCAFFOLDED by react-native spm scaffold — safe to edit & commit via patch-package.
 +// AUTO-SCAFFOLDED-VERSION: 20
@@ -39,6 +39,7 @@ index 0000000000000000000000000000000000000000..0ef2cd7b6f83265866f6e761e82d0302
 +                "ios/RNCAsyncStorage.mm",
 +                "ios/RNCAsyncStorageDelegate.h",
 +            ],
++            resources: [.copy("ios/PrivacyInfo.xcprivacy")],
 +            // Not named after ios/RNCAsyncStorage.h, so SwiftPM does not treat that header as an umbrella header
 +            // and reject the RNCAsyncStorage.xcodeproj folder beside it.
 +            publicHeadersPath: "ios",

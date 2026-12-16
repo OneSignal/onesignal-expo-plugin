@@ -23,13 +23,18 @@ else
   echo "Plugin package changed; refreshed onesignal-expo-plugin.tgz."
 fi
 
-# Covers the demo's own dependencies too, so a pulled package.json or bun.lock
-# change still reinstalls when the plugin tarball is unchanged.
+# Covers the demo's own dependencies too, so a pulled package.json, bun.lock or
+# patch change still reinstalls when the plugin tarball is unchanged.
 install_hash() {
   local file
-  for file in "$TARBALL" "$DEMO_DIR/package.json" "$DEMO_DIR/bun.lock"; do
-    if [ -f "$file" ]; then shasum < "$file"; fi
-  done | shasum | awk '{print $1}'
+  {
+    for file in "$TARBALL" "$DEMO_DIR/package.json" "$DEMO_DIR/bun.lock"; do
+      if [ -f "$file" ]; then shasum < "$file"; fi
+    done
+    if [ -d "$DEMO_DIR/patches" ]; then
+      (cd "$DEMO_DIR" && find patches -type f | LC_ALL=C sort | xargs shasum)
+    fi
+  } | shasum | awk '{print $1}'
 }
 
 if [ "${FORCE_SETUP:-0}" != "1" ] \

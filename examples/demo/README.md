@@ -70,7 +70,7 @@ iOS signing uses `DEMO_TEAM_ID` (default `99SW8E36CT`). Simulators work as is; f
 | `vp run setup`    | Build, pack, and install the plugin into the demo.                           |
 | `vp run clean`    | Run setup, then `expo prebuild --clean` to regenerate `ios/` and `android/`. |
 | `vp run start`    | Start the Metro dev server for an already installed build.                   |
-| `vp run open:ios` | Open `ios/OneSignalDemo.xcworkspace` in Xcode.                               |
+| `vp run open:ios` | Open `ios/OneSignalDemo.xcodeproj` in Xcode.                                 |
 
 Set `FORCE_SETUP=1` to reinstall the plugin even when the packed tarball is unchanged.
 

@@ -75,6 +75,45 @@ jobs:
           retention-days: 1
           compression-level: 0
 
+  # The main demo builds with Swift Package Manager; this keeps the plugin's
+  # CocoaPods path (NSE and Live Activity Podfile targets) building.
+  build-ios-cocoapods:
+    if: >-
+      github.event_name == 'push' ||
+      github.event.inputs.platform == 'ios' ||
+      github.event.inputs.platform == 'both'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: examples/demo-no-iam
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Vite+
+        uses: voidzero-dev/setup-vp@v1.21.1
+        with:
+          cache: true
+          run-install: true
+
+      - name: Build plugin and install into demo
+        run: vp install && vp run setup
+
+      - name: Expo prebuild and pod install
+        run: vpx expo prebuild --clean --platform ios
+
+      - name: Build for simulator
+        working-directory: examples/demo-no-iam/ios
+        run: |
+          xcodebuild \
+            -workspace OneSignalNoIAMDemo.xcworkspace \
+            -scheme OneSignalNoIAMDemo \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath ../DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
   build-ios:
     if: >-
       github.event_name == 'push' ||
