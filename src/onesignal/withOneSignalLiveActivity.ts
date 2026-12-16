@@ -29,7 +29,9 @@ import {
   liveActivityPodfileSnippet,
 } from '../support/iosConstants';
 import { OneSignalLog } from '../support/OneSignalLog';
+import { addOneSignalPackageProduct, isSwiftPackageManagerEnabled } from '../support/swiftPackage';
 import { upsertExtensionPodTarget } from '../support/updatePodfile';
+import { findNativeTargetKey } from '../support/xcodeTargets';
 import { OneSignalPluginProps } from '../types';
 
 /** Resolve the widget extension target name, defaulting when unset. */
@@ -143,8 +145,13 @@ const withLiveActivityXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config
     const deploymentTarget = resolveLiveActivityDeploymentTarget(props);
     const devTeam = resolveDevTeam(config as Parameters<typeof resolveDevTeam>[0], props);
 
-    if (xcodeProject.pbxTargetByName(targetName)) {
+    const swiftPackages = isSwiftPackageManagerEnabled(newConfig);
+    const existingTargetUuid = findNativeTargetKey(xcodeProject, targetName);
+    if (existingTargetUuid) {
       OneSignalLog.log(`${targetName} already exists in project. Skipping...`);
+      if (swiftPackages) {
+        addOneSignalPackageProduct(xcodeProject, existingTargetUuid, 'OneSignalFramework');
+      }
       return newConfig;
     }
 
@@ -186,6 +193,9 @@ const withLiveActivityXcodeProject: ConfigPlugin<OneSignalPluginProps> = (config
     );
     xcodeProject.addBuildPhase([], 'PBXResourcesBuildPhase', 'Resources', widgetTarget.uuid);
     xcodeProject.addBuildPhase([], 'PBXFrameworksBuildPhase', 'Frameworks', widgetTarget.uuid);
+    if (swiftPackages) {
+      addOneSignalPackageProduct(xcodeProject, widgetTarget.uuid, 'OneSignalFramework');
+    }
 
     const configurations = xcodeProject.pbxXCBuildConfigurationSection();
     for (const key in configurations) {
@@ -217,7 +227,9 @@ export const withOneSignalLiveActivity: ConfigPlugin<OneSignalPluginProps> = (co
     return config;
   }
   config = withLiveActivityInfoPlist(config, props);
-  config = withLiveActivityPodfile(config, props);
+  if (!isSwiftPackageManagerEnabled(config)) {
+    config = withLiveActivityPodfile(config, props);
+  }
   config = withLiveActivityFiles(config, props);
   config = withLiveActivityXcodeProject(config, props);
   return config;
