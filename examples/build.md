@@ -359,7 +359,7 @@ Copy buttons use `expo-clipboard` (`src/services/Clipboard.ts`).
 
 ### Expo experiments / new architecture
 
-`app.config.ts` sets `experiments: { typedRoutes: true, reactCompiler: true, swiftPackageManager: true }`, so iOS builds with Swift Package Manager (Expo 59.0.0 still needs the flag; it is spread in from a constant because `ExpoConfig` does not type it). `patches/` holds the Bun patches that let expo, expo-router and async-storage build under Swift Package Manager. The New Architecture is always on (SDK 58 removed `newArchEnabled` from `ExpoConfig`).
+`app.config.ts` sets `experiments: { typedRoutes: true, reactCompiler: true }`. iOS builds with Swift Package Manager, the default from Expo 59.0.2. `patches/` holds the Bun patches that let expo, expo-router and async-storage build under Swift Package Manager. The New Architecture is always on (SDK 58 removed `newArchEnabled` from `ExpoConfig`).
 
 ---
 
@@ -474,7 +474,7 @@ In `app.config.ts`:
       'android.permission.ACCESS_FINE_LOCATION',
     ],
   },
-  experiments: { typedRoutes: true, reactCompiler: true, ...swiftPackageManagerExperiment },
+  experiments: { typedRoutes: true, reactCompiler: true },
 }
 ```
 

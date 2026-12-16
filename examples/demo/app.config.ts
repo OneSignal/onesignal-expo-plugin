@@ -103,9 +103,6 @@ allprojects {
 // props]) per the ExpoConfig type, so inline `ConfigPlugin` functions
 // like `withFastGradleProperties` are applied by calling them on the
 // finished config instead.
-// Not in ExpoConfig's types. Expo 59.0.0 still needs it; 59.0.2 uses SPM by default.
-const swiftPackageManagerExperiment = { swiftPackageManager: true };
-
 export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
   // google-services.json is gitignored; E2E writes it from a secret.
   const googleServicesFile = existsSync(join(projectRoot, 'google-services.json'))
@@ -206,7 +203,6 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig => {
     experiments: {
       typedRoutes: true,
       reactCompiler: true,
-      ...swiftPackageManagerExperiment,
     },
   });
   return withFirebaseMessagingForFid(expoConfig);
