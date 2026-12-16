@@ -156,8 +156,8 @@ The demo uses Expo's `EXPO_PUBLIC_` env prefix; values are inlined into the JS b
 
 dependencies:
 
-- expo: ~58.x
-- react-native: 0.88.x
+- expo: ~59.x
+- react-native: 0.89.x
 - react-native-onesignal: 5.5.16 (pinned, minimum for Android Firebase Installation ID support)
 - onesignal-expo-plugin: file:../../onesignal-expo-plugin.tgz
 - @react-native-async-storage/async-storage: 2.2.0
@@ -166,11 +166,11 @@ dependencies:
 - react-native-screens: Expo-compatible version
 - react-native-safe-area-context: Expo-compatible version
 - react-native-toast-message: ^2.5.2
-- expo-router: ~58.x (routing; also registered in `app.config.ts` `plugins`)
+- expo-router: ~59.x (routing; also registered in `app.config.ts` `plugins`)
 - expo-constants, expo-linking, expo-font: Expo-compatible versions (required peers of `expo-router` / `@expo/vector-icons`)
-- expo-splash-screen: ~58.x (also registered in `app.config.ts` `plugins`)
+- expo-splash-screen: ~59.x (also registered in `app.config.ts` `plugins`)
 
-`react-native-gesture-handler` and `react-native-reanimated` are not direct deps -- they are optional peers of `expo-router` (via `react-native-drawer-layout`), installed transitively.
+- react-native-gesture-handler, react-native-reanimated, react-native-worklets: Expo-compatible versions (peers of `expo-router`; direct so `expo install` pins versions that support the current React Native)
 
 devDependencies:
 
@@ -183,7 +183,7 @@ No ESLint config in the repo.
 Install with Expo to avoid version drift:
 
 ```
-vp exec expo install react-native-onesignal @react-native-async-storage/async-storage react-native-svg @expo/vector-icons react-native-screens react-native-safe-area-context react-native-toast-message expo-router expo-constants expo-linking expo-font expo-splash-screen expo-clipboard
+vp exec expo install react-native-onesignal @react-native-async-storage/async-storage react-native-svg @expo/vector-icons react-native-screens react-native-safe-area-context react-native-toast-message expo-router expo-constants expo-linking expo-font expo-splash-screen expo-clipboard react-native-gesture-handler react-native-reanimated react-native-worklets
 ```
 
 ### Metro SVG Config
