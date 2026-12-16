@@ -13,7 +13,7 @@ import { withOneSignalIos } from './withOneSignalIos';
 // The same parser Expo uses for project.pbxproj; it ships no type declarations.
 const xcode = createRequire(import.meta.url)('xcode') as { project(file: string): XcodeProject };
 // A clean Expo project: one app target, no PBXTargetDependency or PBXContainerItemProxy section.
-const FIXTURE = path.join(__dirname, '..', 'support', '__fixtures__', 'expo58.pbxproj');
+const FIXTURE = path.join(import.meta.dirname, '..', 'support', '__fixtures__', 'expo58.pbxproj');
 const APP_TARGET_NAME = 'app';
 const OTHER_EXTENSION_NAME = 'OtherWidget';
 
