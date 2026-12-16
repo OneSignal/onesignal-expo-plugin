@@ -425,7 +425,8 @@ function useOneSignalState(): UseOneSignalReturn {
       OneSignal.login(nextExternalUserId, jwt);
       await resetLanguagePicker();
       log.info(`Logged in as: ${nextExternalUserId}`);
-      await fetchUserDataFromApi(true);
+      if (await OneSignal.User.getOnesignalId()) await fetchUserDataFromApi(true);
+      else setIsLoading(false);
       return;
     }
 
@@ -485,6 +486,7 @@ function useOneSignalState(): UseOneSignalReturn {
     // A user whose Create User is still held has no OneSignal ID; the user change listener
     // fetches once native sends it.
     if (await OneSignal.User.getOnesignalId()) await fetchUserDataFromApi(true);
+    else setIsLoading(false);
   };
 
   const setConsentRequired = async (required: boolean) => {
