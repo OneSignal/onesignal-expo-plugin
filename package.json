@@ -20,6 +20,8 @@
   },
   "files": [
     "dist",
+    "expo-module.config.json",
+    "ios",
     "serviceExtensionFiles",
     "widgetExtensionFiles"
   ],
