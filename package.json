@@ -54,7 +54,8 @@
     "@vitest/coverage-v8": "5.1.0",
     "typescript": "^7.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
-    "vite-plus": "1.5.1"
+    "vite-plus": "1.5.1",
+    "xcode": "^3.0.1"
   },
   "peerDependencies": {
     "expo": ">=53.0.0",
