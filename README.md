@@ -48,6 +48,12 @@ The plugin follows whichever Expo picks. Under Swift Package Manager, it links t
 }
 ```
 
+### expo-notifications
+
+On iOS, this plugin lets `expo-notifications` and OneSignal run in the same app with no extra setup. The package includes a small native module that Expo autolinks. It makes `expo-notifications` the notification center delegate during launch, and OneSignal handles its own notifications and passes the rest on. Without it, `expo-notifications` listeners do not receive local notifications on Expo SDK 57 and earlier.
+
+The module does nothing on Expo SDK 58 and later, where `expo-notifications` registers itself, and in apps that do not install `expo-notifications`. Run `npx expo prebuild --clean` after you upgrade the plugin so the module is linked. See the [expo-notif example](examples/expo-notif) for details.
+
 ---
 
 ## Install
