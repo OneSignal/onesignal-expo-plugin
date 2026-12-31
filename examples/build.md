@@ -148,7 +148,6 @@ The demo uses Expo's `EXPO_PUBLIC_` env prefix; values are inlined into the JS b
 - `DEMO_BUNDLE_ID` / `DEMO_TEAM_ID` -- read by `app.config.ts` at prebuild for the iOS bundle ID, Android package and Apple team. Default `com.onesignal.example` / `99SW8E36CT`; E2E sets `com.onesignal.sdkdemo` / `DL8TF3X4K3`.
 - `EXPO_PUBLIC_ONESIGNAL_API_KEY` -- required for Live Activity REST update/end calls in `OneSignalApiService`.
 - `EXPO_PUBLIC_ONESIGNAL_ANDROID_CHANNEL_ID` -- optional Android Notification Channel ID for the WITH-SOUND test notification.
-- `EXPO_PUBLIC_SHOW_JWT` -- read by `src/config.ts` as `SHOW_JWT`. Default `false`. Reserved for the JWT UI; has no effect until the React Native SDK exposes the JWT APIs.
 
 ---
 
@@ -298,6 +297,24 @@ OneSignal.InAppMessages.setPaused(cachedPausedStatus);
 OneSignal.Location.setShared(cachedLocationShared);
 ```
 
+`OneSignal.login(storedExternalUserId)` runs after initialize if cached. The cached JWT is never passed here: native persists its own token, and passing a just-invalidated one would put it back and drop the invalidation held for the listener.
+
+### JWT (Identity Verification)
+
+The JWT UI always shows.
+
+| Operation                       | SDK Call                               |
+| ------------------------------- | -------------------------------------- |
+| LoginUser(externalUserId, jwt?) | `OneSignal.login(externalUserId, jwt)` |
+| UpdateUserJwt(id, token)        | `OneSignal.updateUserJwt(id, token)`   |
+
+- A blank JWT in the Login dialog is sent as `undefined`.
+- `userJwtInvalidated` is registered at startup and logs `JWT invalidated: {externalId}`. It doesn't prompt or refetch.
+- The JWT from Login is cached in `PreferencesService` for the signed user fetch, and so is the Update User JWT token when its external ID is the current user. A same-user login with no token keeps the cached JWT. It is cleared on logout, on a different-user login without a token, and when `userJwtInvalidated` fires for the current user.
+- `fetchUser` takes a lookup chosen by `selectLookup` (`src/hooks/userIdentity.ts`): with both a cached external ID and a cached JWT it is the signed `GET /users/by/external_id/{id}` with `Authorization: Bearer`; otherwise it looks up by `onesignal_id`. A failed fetch logs the lookup and status to the log view, never the bearer.
+- A same-user login and Update User JWT for the current user replace the aliases, tags, emails and SMS lists from the response. Other fetches merge into them.
+- Update User JWT and a same-user login skip their refetch while the user has no OneSignal ID, as after a login whose Create User was held on a 401, and clear the loading spinner instead. The user change listener fetches once native sends it.
+
 Register listeners using `addEventListener` / `removeEventListener`:
 
 ```typescript
@@ -305,6 +322,7 @@ OneSignal.InAppMessages.addEventListener('willDisplay', handler);
 OneSignal.User.pushSubscription.addEventListener('change', handler);
 OneSignal.Notifications.addEventListener('permissionChange', handler);
 OneSignal.User.addEventListener('change', handler);
+OneSignal.User.addEventListener('userJwtInvalidated', handler);
 ```
 
 Always remove listeners in `useEffect` cleanup.
@@ -325,7 +343,7 @@ Do not introduce a second `<Toast />` host, do not call `Toast.show(...)` direct
 
 ### Dialogs
 
-The home screen owns layout + `TooltipModal` only; sections own their action dialogs via local `useState` booleans and render modals from `src/components/modals/`. Login uses `SingleInputModal` inside `UserSection.tsx` (there is no dedicated `LoginModal`).
+The home screen owns layout + `TooltipModal` only; sections own their action dialogs via local `useState` booleans and render modals from `src/components/modals/`. Login and Update User JWT both use `UserJwtModal` (External User Id plus a multi-line JWT field) inside `UserSection.tsx`.
 
 ### Icons
 
@@ -392,7 +410,8 @@ examples/demo/
 └── src/
     ├── theme.ts
     ├── hooks/
-    │   └── useOneSignal.ts
+    │   ├── useOneSignal.ts
+    │   └── userIdentity.ts
     ├── models/
     │   ├── UserData.ts
     │   ├── NotificationType.ts
@@ -419,7 +438,8 @@ examples/demo/
         │   ├── OutcomeModal.tsx
         │   ├── TrackEventModal.tsx
         │   ├── CustomNotificationModal.tsx
-        │   └── TooltipModal.tsx
+        │   ├── TooltipModal.tsx
+        │   └── UserJwtModal.tsx
         └── sections/
             ├── AppSection.tsx
             ├── UserSection.tsx
